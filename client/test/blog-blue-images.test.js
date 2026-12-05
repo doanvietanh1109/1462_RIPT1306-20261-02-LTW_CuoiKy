@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { blogPosts } from "../src/data/blogPosts.js";
+import { blogPosts } from "../src/data/blogPosts.ts";
 
 const expectedImageBySlug = {
   "kinh-nghiem-tim-phong-tro-cho-sinh-vien-nam-nhat": "RIPT_Rental_01.png",
@@ -42,7 +42,7 @@ test("the supplied Blue thumbnails map to the matching article titles", () => {
 
 test("article list, detail, and related cards all use the shared image field", async () => {
   const [listPage, detailPage, styles] = await Promise.all([
-    readFile(new URL("../src/pages/BlogPage.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/pages/BlogPage.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/pages/BlogArticlePage.jsx", import.meta.url), "utf8"),
     readFile(new URL("../src/styles/public-pages.css", import.meta.url), "utf8"),
   ]);

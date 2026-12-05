@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
+import { withStableKeys } from "../../utils/stableReactKeys";
 
 // Form controlled gửi yêu cầu sửa chữa kèm ảnh cho Người thuê
 export const RepairRequestForm = ({ roomId, onSubmitted }) => {
@@ -181,9 +182,9 @@ export const RepairRequestForm = ({ roomId, onSubmitted }) => {
           {submitError && <div className="text-danger small mt-2" role="alert">{submitError}</div>}
           {previewImages.length > 0 && (
             <div className="d-flex gap-2 flex-wrap mt-2">
-              {previewImages.map((img, idx) => (
+              {withStableKeys(previewImages, (img) => img).map(({ item: img, key }) => (
                 <div
-                  key={`preview_${img.slice(0, 25)}_${idx}`}
+                  key={key}
                   className="position-relative"
                 >
                   <img

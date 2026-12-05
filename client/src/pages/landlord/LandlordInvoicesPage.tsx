@@ -12,6 +12,8 @@ import { useDebounce } from "../../hooks/useDebounce";
 import { apiRequest } from "../../api/apiClient";
 import { useAuth } from "../../contexts/AuthContext";
 import { validateBankAccount } from "../../utils/bankAccountValidation";
+import type { AppDispatch, RootState } from "../../store";
+import type { FormEvent } from "react";
 
 const SUGGESTED_ACB_ACCOUNT = {
   bankBin: "970416",
@@ -22,8 +24,8 @@ const SUGGESTED_ACB_ACCOUNT = {
 
 export const LandlordInvoicesPage = () => {
   const { user } = useAuth();
-  const dispatch = useDispatch();
-  const { invoices, loading, pagination } = useSelector((state) => state.invoices);
+  const dispatch = useDispatch<AppDispatch>();
+  const { invoices, loading, pagination } = useSelector((state: RootState) => state.invoices);
   const [statusFilter, setStatusFilter] = useState("all");
   const [monthFilter, setMonthFilter] = useState("");
   const [yearFilter, setYearFilter] = useState(String(new Date().getFullYear()));
@@ -32,9 +34,9 @@ export const LandlordInvoicesPage = () => {
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState("");
   const [bankOptions, setBankOptions] = useState([]);
-  const [bankForm, setBankForm] = useState({ bankBin: "", bankName: "", accountNumber: "", accountName: "" });
+  const [bankForm, setBankForm] = useState<{ bankBin: string; bankName: string; accountNumber: string; accountName: string }>({ bankBin: "", bankName: "", accountNumber: "", accountName: "" });
   const [bankSaving, setBankSaving] = useState(false);
-  const [bankFieldErrors, setBankFieldErrors] = useState({});
+  const [bankFieldErrors, setBankFieldErrors] = useState<Record<string, string | undefined>>({});
 
   useEffect(() => {
     Promise.all([apiRequest("/users/bank-options"), apiRequest("/users/me/bank-account")]).then(([banks, account]) => {
@@ -44,7 +46,7 @@ export const LandlordInvoicesPage = () => {
     }).catch(() => setNotice("Không tải được cấu hình ngân hàng. Hãy thử tải lại trang."));
   }, [user?.name]);
 
-  const saveBankAccount = async (event) => {
+  const saveBankAccount = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const fieldErrors = validateBankAccount(bankForm);
     setBankFieldErrors(fieldErrors);
@@ -62,15 +64,15 @@ export const LandlordInvoicesPage = () => {
     finally { setBankSaving(false); }
   };
 
-  const updateBankField = (field, value, extra = {}) => {
+  const updateBankField = (field: keyof typeof bankForm, value: string, extra: Partial<typeof bankForm> = {}) => {
     const nextForm = { ...bankForm, ...extra, [field]: value };
     setBankForm(nextForm);
     setBankFieldErrors((current) => ({ ...current, [field]: undefined, ...(field === "bankBin" ? { bankName: undefined } : {}) }));
     setNotice("");
   };
 
-  const reviewPayment = async (id, approve) => {
-    const body = {};
+  const reviewPayment = async (id: string, approve: boolean) => {
+    const body: Record<string, string> = {};
     if (approve && !window.confirm("Tôi xác nhận đã kiểm tra tài khoản ngân hàng và thực sự nhận được số tiền thanh toán cho hóa đơn này.")) return;
     if (!approve) {
       const reason = window.prompt("Lý do từ chối yêu cầu (không bắt buộc):", "");
@@ -98,13 +100,13 @@ export const LandlordInvoicesPage = () => {
     loadInvoices();
   }, [statusFilter, monthFilter, yearFilter, search, page]);
 
-  const handleMarkPaid = async (id) => {
+  const handleMarkPaid = async (id: string) => {
     if (!window.confirm("Tôi xác nhận đã thực sự nhận đủ khoản tiền mặt cho hóa đơn này.")) return;
     try { await dispatch(markInvoicePaidThunk(id)).unwrap(); setNotice("Đã ghi nhận thanh toán tiền mặt."); }
     catch (error) { setNotice(`Không ghi nhận được thanh toán: ${error}`); }
   };
 
-  const handleRemind = async (id) => {
+  const handleRemind = async (id: string) => {
     try {
       const res = await dispatch(sendReminderThunk(id)).unwrap();
       setNotice(res.message);
@@ -222,7 +224,7 @@ export const LandlordInvoicesPage = () => {
               <tbody>
                 {invoices.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="text-center py-4 text-muted">
+                    <td colSpan={10} className="text-center py-4 text-muted">
                       Không có hóa đơn nào phù hợp.
                     </td>
                   </tr>
@@ -232,13 +234,14 @@ export const LandlordInvoicesPage = () => {
                       <td className="fw-bold">{inv.invoiceCode}</td>
                       <td>
                         <div className="fw-semibold">
-                          {inv.roomId?.roomNumber
+                          {typeof inv.roomId === "object" && inv.roomId?.roomNumber
                             ? `[${inv.roomId.roomNumber}] `
                             : ""}
-                          {inv.roomId?.title}
+                          {typeof inv.roomId === "object" ? inv.roomId?.title : ""}
                         </div>
                         <small className="text-muted">
-                          {inv.tenantId?.name || inv.contractId?.tenantName}
+                          {(typeof inv.tenantId === "object" ? inv.tenantId?.name : "") ||
+                            (typeof inv.contractId === "object" ? inv.contractId?.tenantName : "")}
                         </small>
                       </td>
                       <td>

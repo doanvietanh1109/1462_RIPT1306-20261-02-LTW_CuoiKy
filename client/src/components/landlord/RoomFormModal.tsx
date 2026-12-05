@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { withStableKeys } from "../../utils/stableReactKeys";
 
 const AMENITY_OPTIONS = [
   "Wifi",
@@ -11,14 +12,70 @@ const AMENITY_OPTIONS = [
   "Bếp",
 ];
 
+interface RoomFormValues {
+  title: string;
+  roomNumber: string;
+  blockId: string;
+  category: string;
+  price: number | string;
+  area: number | string;
+  district: string;
+  status: string;
+  electricityPrice: number | string;
+  waterPrice: number | string;
+  serviceFee: number | string;
+  currentElectricity: number | string;
+  currentWater: number | string;
+  image: string;
+  description: string;
+  amenities: string[];
+}
+
+interface EditableRoom extends Omit<Partial<RoomFormValues>, "blockId"> {
+  _id?: string;
+  images?: string[];
+  blockId?: string | { _id: string };
+}
+
+interface MotelBlockOption {
+  _id?: string;
+  name?: string;
+  address?: string;
+  defaultElectricityPrice?: number;
+  defaultWaterPrice?: number;
+  defaultServiceFee?: number;
+}
+
+export interface RoomFormSubmission extends Omit<RoomFormValues, "price" | "area" | "electricityPrice" | "waterPrice" | "serviceFee" | "currentElectricity" | "currentWater"> {
+  price: number;
+  area: number;
+  electricityPrice: number;
+  waterPrice: number;
+  serviceFee: number;
+  currentElectricity: number;
+  currentWater: number;
+  imageFiles: File[];
+  removeImages: string[];
+  mainImage: string;
+  mainImageIndex: number;
+}
+
+interface RoomFormModalProps {
+  show: boolean;
+  onClose: () => void;
+  onSave: (room: RoomFormSubmission) => Promise<unknown>;
+  editingRoom?: EditableRoom | null;
+  blocks?: MotelBlockOption[];
+}
+
 export const RoomFormModal = ({
   show,
   onClose,
   onSave,
   editingRoom,
   blocks = [],
-}) => {
-  const [form, setForm] = useState({
+}: RoomFormModalProps) => {
+  const [form, setForm] = useState<RoomFormValues>({
     title: "",
     roomNumber: "",
     blockId: "",
@@ -36,7 +93,7 @@ export const RoomFormModal = ({
     description: "",
     amenities: ["Wifi", "Máy lạnh"],
   });
-  const [errors, setErrors] = useState({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [imageFiles, setImageFiles] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
@@ -60,7 +117,7 @@ export const RoomFormModal = ({
       setForm({
         title: editingRoom.title || "",
         roomNumber: editingRoom.roomNumber || "",
-        blockId: editingRoom.blockId?._id || editingRoom.blockId || "",
+        blockId: typeof editingRoom.blockId === "string" ? editingRoom.blockId : editingRoom.blockId?._id || "",
         category: editingRoom.category || "Phòng trọ",
         price: editingRoom.price ?? 2500000,
         area: editingRoom.area ?? 25,
@@ -111,7 +168,7 @@ export const RoomFormModal = ({
   if (!show) return null;
 
   const validate = () => {
-    const errs = {};
+    const errs: Record<string, string> = {};
     if (!form.title.trim()) errs.title = "Vui lòng nhập tiêu đề / tên phòng";
     if (!form.district.trim()) errs.district = "Vui lòng nhập khu vực / địa chỉ";
     if (!form.price || Number(form.price) <= 0)
@@ -122,14 +179,14 @@ export const RoomFormModal = ({
     return Object.keys(errs).length === 0;
   };
 
-  const handleChange = (e) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
-  const handleImageSelection = (event) => {
-    const selected = Array.from(event.target.files || []);
+  const handleImageSelection = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(event.target.files || []) as File[];
     const accepted = new Set(["image/jpeg", "image/png", "image/webp"]);
     if (selected.some((file) => !accepted.has(file.type) || file.size > 5 * 1024 * 1024)) {
       setImageError("Chỉ nhận ảnh JPG, PNG, WebP tối đa 5 MB mỗi ảnh.");
@@ -146,7 +203,7 @@ export const RoomFormModal = ({
     event.target.value = "";
   };
 
-  const toggleAmenity = (amenity) => {
+  const toggleAmenity = (amenity: string) => {
     setForm((prev) => {
       const exists = prev.amenities.includes(amenity);
       return {
@@ -158,7 +215,7 @@ export const RoomFormModal = ({
     });
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!validate()) return;
     setSaving(true);
@@ -408,8 +465,8 @@ export const RoomFormModal = ({
                         <button type="button" aria-label="Xóa ảnh đã lưu" className="btn btn-sm btn-danger position-absolute top-0 end-0 py-0 px-1" onClick={() => { setExistingImages((prev) => prev.filter((item) => item !== url)); setRemovedImages((prev) => [...prev, url]); if (mainImage === url) setMainImage(""); }}>×</button>
                       </div>
                     ))}
-                    {previews.map((url, index) => (
-                      <div key={`new_${index}`} className="position-relative border rounded p-1">
+                    {withStableKeys(previews, (url) => url).map(({ item: url, key }, index) => (
+                      <div key={key} className="position-relative border rounded p-1">
                         <img src={url} alt={`Ảnh mới ${index + 1}`} style={{ width: 88, height: 66, objectFit: "cover" }} />
                         <div className="form-check small"><input className="form-check-input" type="radio" name="roomCover" checked={mainImageIndex === index} onChange={() => { setMainImage(""); setMainImageIndex(index); }} /><label className="form-check-label">Ảnh bìa</label></div>
                         <button type="button" aria-label="Bỏ ảnh mới" className="btn btn-sm btn-danger position-absolute top-0 end-0 py-0 px-1" onClick={() => { setImageFiles((prev) => prev.filter((_, itemIndex) => itemIndex !== index)); if (mainImageIndex === index) setMainImageIndex(0); }}>×</button>
@@ -425,7 +482,7 @@ export const RoomFormModal = ({
                   <textarea
                     id="rm-desc"
                     name="description"
-                    rows="2"
+                    rows={2}
                     className="form-control"
                     value={form.description}
                     onChange={handleChange}

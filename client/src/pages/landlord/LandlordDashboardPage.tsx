@@ -17,6 +17,10 @@ import { apiRequest, formatVND } from "../../api/apiClient";
 import { RevenueChart } from "../../components/landlord/RevenueChart";
 import { RoomImage } from "../../components/rooms/RoomImage";
 import { getRoomGalleryImages } from "../../utils/roomImages";
+import type { AppDispatch, RootState } from "../../store";
+import type { Room } from "../../types/api";
+import type { FormEvent } from "react";
+import { withStableKeys } from "../../utils/stableReactKeys";
 
 const AMENITIES_OPTIONS = [
   { value: "Giường", icon: "bi-lamp-fill", label: "Giường" },
@@ -35,20 +39,28 @@ const AMENITIES_OPTIONS = [
 ];
 
 export const LandlordDashboardPage = () => {
-  const dispatch = useDispatch();
-  const { dashboardStats } = useSelector((state) => state.invoices);
-  const { items: rooms, blocks } = useSelector((state) => state.rooms);
+  const dispatch = useDispatch<AppDispatch>();
+  const { dashboardStats } = useSelector((state: RootState) => state.invoices);
+  const { items: rooms, blocks } = useSelector((state: RootState) => state.rooms);
   const [notice, setNotice] = useState("");
   const [roomSaving, setRoomSaving] = useState(false);
   const [historyFilter, setHistoryFilter] = useState("all");
   const [rentalHistory, setRentalHistory] = useState([]);
-  const [roomImageFiles, setRoomImageFiles] = useState([]);
-  const [roomImagePreviews, setRoomImagePreviews] = useState([]);
+  const [roomImageFiles, setRoomImageFiles] = useState<File[]>([]);
+  const [roomImagePreviews, setRoomImagePreviews] = useState<string[]>([]);
 
   // Modal Đăng phòng mới / Sửa phòng (#roomModal - .rm-modal)
   const [isRoomModalOpen, setIsRoomModalOpen] = useState(false);
-  const [editingRoom, setEditingRoom] = useState(null);
-  const [roomForm, setRoomForm] = useState({
+  const [editingRoom, setEditingRoom] = useState<Room | null>(null);
+  interface RoomFormState {
+    title: string; price: string | number; area: string | number; roomNumber: string;
+    blockId: string; category: string; status: string; district: string; description: string;
+    amenities: string[]; image: string; electricityPrice: string | number;
+    waterPrice: string | number; serviceFee: string | number;
+  }
+  type RoomCostField = "electricityPrice" | "waterPrice" | "serviceFee";
+  const roomCostFields: Array<[RoomCostField, string]> = [["electricityPrice", "Điện (đ/kWh)"], ["waterPrice", "Nước (đ/m³)"], ["serviceFee", "Phí dịch vụ (đ)"]];
+  const [roomForm, setRoomForm] = useState<RoomFormState>({
     title: "",
     price: "",
     area: "25",
@@ -73,7 +85,7 @@ export const LandlordDashboardPage = () => {
 
   // Modal Cho thuê phòng (#assignTenantModal - .tm-modal)
   const [isTenantModalOpen, setIsTenantModalOpen] = useState(false);
-  const [tenantRoom, setTenantRoom] = useState(null);
+  const [tenantRoom, setTenantRoom] = useState<Room | null>(null);
   const [tenantEmailSearch, setTenantEmailSearch] = useState("");
   const [tenantFoundUser, setTenantFoundUser] = useState(null);
   const [tenantForm, setTenantForm] = useState({
@@ -108,7 +120,7 @@ export const LandlordDashboardPage = () => {
   }, [historyFilter, loadRentalHistory]);
 
   const {
-    roomStatusCounts = {},
+    roomStatusCounts = { available: 0, rented: 0, maintenance: 0, total: 0 },
     unpaidRooms = [],
     monthlyRevenue = [],
     totalRevenueAllTime = 0,
@@ -141,7 +153,7 @@ export const LandlordDashboardPage = () => {
     setIsRoomModalOpen(true);
   };
 
-  const openEditRoomModal = (room) => {
+  const openEditRoomModal = (room: Room) => {
     setEditingRoom(room);
     setRoomImageFiles([]);
     setRoomForm({
@@ -149,7 +161,7 @@ export const LandlordDashboardPage = () => {
       price: room.price || "",
       area: room.area || "25",
       roomNumber: room.roomNumber || "",
-      blockId: room.blockId?._id || room.blockId || "",
+      blockId: typeof room.blockId === "object" ? room.blockId?._id || "" : room.blockId || "",
       category: room.category || room.type || "Trọ",
       status: room.status || "available",
       district: room.district || "Hà Đông, Hà Nội",
@@ -163,7 +175,7 @@ export const LandlordDashboardPage = () => {
     setIsRoomModalOpen(true);
   };
 
-  const handleSaveRoom = async (e) => {
+  const handleSaveRoom = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setRoomSaving(true);
     try {
@@ -203,7 +215,7 @@ export const LandlordDashboardPage = () => {
     }
   };
 
-  const handleDeleteRoom = async (room) => {
+  const handleDeleteRoom = async (room: Room) => {
     if (!window.confirm(`Bạn có chắc muốn xóa "${room.title}"?`)) return;
     try {
       await dispatch(deleteRoomThunk(room._id || room.id)).unwrap();
@@ -214,7 +226,7 @@ export const LandlordDashboardPage = () => {
     }
   };
 
-  const openAssignTenantModal = (room) => {
+  const openAssignTenantModal = (room: Room) => {
     setTenantRoom(room);
     setTenantEmailSearch("");
     setTenantFoundUser(null);
@@ -257,7 +269,7 @@ export const LandlordDashboardPage = () => {
     }
   };
 
-  const handleConfirmAssignTenant = async (e) => {
+  const handleConfirmAssignTenant = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!tenantRoom) return;
     const roomId = tenantRoom._id || tenantRoom.id;
@@ -291,7 +303,7 @@ export const LandlordDashboardPage = () => {
     }
   };
 
-  const handleReleaseRoom = async (room) => {
+  const handleReleaseRoom = async (room: Room) => {
     if (!window.confirm(`Xác nhận trả phòng "${room.title}"?`)) return;
     const roomId = room._id || room.id;
     try {
@@ -306,13 +318,13 @@ export const LandlordDashboardPage = () => {
     }
   };
 
-  const handleMarkPaid = async (invoiceId) => {
+  const handleMarkPaid = async (invoiceId: string) => {
     await dispatch(markInvoicePaidThunk(invoiceId));
     setNotice("Đã đánh dấu thu tiền hóa đơn thành công!");
     dispatch(fetchDashboardAggregations());
   };
 
-  const handleRemind = async (invoiceId) => {
+  const handleRemind = async (invoiceId: string) => {
     try {
       const res = await dispatch(sendReminderThunk(invoiceId)).unwrap();
       setNotice(res.message);
@@ -564,15 +576,15 @@ export const LandlordDashboardPage = () => {
             <tbody id="rental-history-table-body">
               {rentalHistory.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="text-center text-muted py-4">
+                  <td colSpan={7} className="text-center text-muted py-4">
                     Chưa có lịch sử cho thuê nào.
                   </td>
                 </tr>
               ) : (
-                rentalHistory.map((item, idx) => {
+                rentalHistory.map((item) => {
                   const isActive = item.status === "active";
                   return (
-                    <tr key={item._id || idx}>
+                    <tr key={item._id}>
                       <td>
                         <strong>{item.roomTitle || "N/A"}</strong>
                         <br />
@@ -860,7 +872,7 @@ export const LandlordDashboardPage = () => {
 
                       <div className="rm-section-label mt-3"><i className="bi bi-cash-coin"></i> Chi phí dịch vụ</div>
                       <div className="rm-cost-grid">
-                        {[["electricityPrice", "Điện (đ/kWh)"], ["waterPrice", "Nước (đ/m³)"], ["serviceFee", "Phí dịch vụ (đ)" ]].map(([field, label]) => (
+                        {roomCostFields.map(([field, label]) => (
                           <div className="rm-field" key={field}>
                             <label className="rm-label" htmlFor={`room-${field}`}>{label}</label>
                             <input id={`room-${field}`} type="number" min="0" step="1" className="rm-input" value={roomForm[field]} onChange={(e) => setRoomForm((p) => ({ ...p, [field]: e.target.value }))} />
@@ -900,7 +912,7 @@ export const LandlordDashboardPage = () => {
                         </label>
                         <textarea
                           className="rm-input rm-textarea"
-                          rows="4"
+                          rows={4}
                           placeholder="Mô tả về diện tích, nội thất, quy định giờ giấc..."
                           value={roomForm.description}
                           onChange={(e) =>
@@ -974,8 +986,8 @@ export const LandlordDashboardPage = () => {
                           }}
                         />
                         <div className="d-flex flex-wrap gap-2 mt-2">
-                          {(editingRoom?.images?.length ? editingRoom.images : editingRoom?.image ? [editingRoom.image] : []).map((src, index) => <img key={`saved-${index}`} src={src} alt={`Ảnh phòng đã lưu ${index + 1}`} style={{ width: 72, height: 56, objectFit: "cover", borderRadius: 6 }} />)}
-                          {roomImagePreviews.map((src, index) => <img key={`preview-${index}`} src={src} alt={`Ảnh mới ${index + 1}`} style={{ width: 72, height: 56, objectFit: "cover", borderRadius: 6 }} />)}
+                          {withStableKeys<string>(editingRoom?.images?.length ? editingRoom.images as string[] : editingRoom?.image ? [String(editingRoom.image)] : [], (src) => src).map(({ item: src, key }, index) => <img key={key} src={src} alt={`Ảnh phòng đã lưu ${index + 1}`} style={{ width: 72, height: 56, objectFit: "cover", borderRadius: 6 }} />)}
+                          {withStableKeys<string>(roomImagePreviews as string[], (src) => src).map(({ item: src, key }, index) => <img key={key} src={src} alt={`Ảnh mới ${index + 1}`} style={{ width: 72, height: 56, objectFit: "cover", borderRadius: 6 }} />)}
                         </div>
                       </div>
                     </div>

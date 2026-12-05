@@ -7,6 +7,7 @@ const { RentalHistory } = require("../models/rentalHistory.model");
 const { Order } = require("../models/order.model");
 const { sendSuccess, sendError } = require("../utils/response");
 const { createNotification } = require("../utils/createNotification");
+const { env } = require("../config/env");
 
 const updateRoomAfterContractTermination = async (contract) => {
   const successor = await Contract.findOne({ roomId: contract.roomId, status: "active" });
@@ -232,12 +233,15 @@ const createContract = async (req, res, next) => {
       return sendError(res, "Email không khớp với tài khoản người thuê đã chọn", null, 400);
     }
     if (!tenantUser) {
-      const defaultPassword = await bcrypt.hash("123456", 10);
+      if (!env.AUTO_CREATED_TENANT_PASSWORD || env.AUTO_CREATED_TENANT_PASSWORD.startsWith("replace_with_")) {
+        return sendError(res, "Máy chủ chưa cấu hình mật khẩu ban đầu an toàn cho tài khoản người thuê mới.", null, 500);
+      }
+      const initialPasswordHash = await bcrypt.hash(env.AUTO_CREATED_TENANT_PASSWORD, 10);
       tenantUser = await User.create({
         name: tenantName.trim(),
         email: tenantEmail.toLowerCase().trim(),
         phone: tenantPhone.trim(),
-        password: defaultPassword,
+        password: initialPasswordHash,
         role: "user",
         status: "active",
       });

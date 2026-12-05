@@ -13,12 +13,16 @@ import { formatVND } from "../../api/apiClient";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { RoomFormModal } from "../../components/landlord/RoomFormModal";
 import { ContractModal } from "../../components/landlord/ContractModal";
+import type { AppDispatch, RootState } from "../../store";
+import type { Room, RoomStatus } from "../../types/api";
+import type { RoomFormSubmission } from "../../components/landlord/RoomFormModal";
+import type { ContractFormSubmission } from "../../components/landlord/ContractModal";
 
 // Quản lý phòng trọ (giá thuê, diện tích, trạng thái Trống / Đang thuê / Đang sửa)
 export const LandlordRoomsPage = () => {
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
-  const { rooms, blocks, loading } = useSelector((state) => state.rooms);
+  const { rooms, blocks, loading } = useSelector((state: RootState) => state.rooms);
 
   const [statusFilter, setStatusFilter] = useState("all");
   const [blockFilter, setBlockFilter] = useState("all");
@@ -42,7 +46,7 @@ export const LandlordRoomsPage = () => {
     loadData();
   }, [statusFilter, blockFilter]);
 
-  const handleSaveRoom = async (payload) => {
+  const handleSaveRoom = async (payload: RoomFormSubmission) => {
     if (editingRoom) {
       await dispatch(
         updateRoomThunk({ id: editingRoom._id, payload })
@@ -55,7 +59,7 @@ export const LandlordRoomsPage = () => {
     loadData();
   };
 
-  const handleQuickStatusChange = async (room, newStatus) => {
+  const handleQuickStatusChange = async (room: Room, newStatus: string) => {
     try {
       await dispatch(
         updateRoomThunk({ id: room._id, payload: { status: newStatus } })
@@ -75,13 +79,13 @@ export const LandlordRoomsPage = () => {
     }
   };
 
-  const handleDeleteRoom = async (id) => {
+  const handleDeleteRoom = async (id: string) => {
     if (!window.confirm("Bạn có chắc chắn muốn xóa phòng này?")) return;
     await dispatch(deleteRoomThunk(id)).unwrap();
     setFeedback({ type: "success", text: "Đã xóa phòng thành công!" });
   };
 
-  const handleCreateContract = async (payload) => {
+  const handleCreateContract = async (payload: ContractFormSubmission) => {
     await dispatch(createContractThunk(payload)).unwrap();
     navigate("/landlord/contracts");
   };
@@ -193,7 +197,7 @@ export const LandlordRoomsPage = () => {
                       </div>
                       <small className="text-muted">{room.district}</small>
                     </td>
-                    <td>{room.blockId?.name || "Chưa gán dãy"}</td>
+                    <td>{typeof room.blockId === "object" && room.blockId ? room.blockId.name : "Chưa gán dãy"}</td>
                     <td className="text-center fw-semibold">
                       {room.area || 25} m²
                     </td>

@@ -7,9 +7,37 @@ export const blogCategories = [
   { slug: "chuyen-tro", label: "Chuyển trọ và thủ tục cư trú" },
 ];
 
+export interface BlogSection {
+  heading: string;
+  paragraphs: string[];
+  bullets?: string[];
+  callout?: { title: string; text: string };
+  subsections?: Array<{ heading: string; paragraphs: string[] }>;
+}
+
+export interface BlogPost {
+  slug: string;
+  aliases?: string[];
+  title: string;
+  categorySlug: string;
+  category?: string;
+  featured?: boolean;
+  showRoomCta?: boolean;
+  image: string;
+  imageAlt: string;
+  excerpt: string;
+  keywords?: string[];
+  introduction: string;
+  sections: BlogSection[];
+  checklist?: string[];
+  conclusion: string;
+  relatedSlugs?: string[];
+  publishedAt?: string;
+}
+
 const categoryLabel = Object.fromEntries(blogCategories.map(({ slug, label }) => [slug, label]));
 
-export const blogPosts = [
+export const blogPosts: BlogPost[] = [
   {
     slug: "12-dieu-can-kiem-tra-truoc-khi-thue-phong-tro",
     aliases: ["kiem-tra-gi-truoc-khi-thue-phong-tro"],
@@ -279,22 +307,22 @@ export const blogPosts = [
 
 for (const post of blogPosts) post.category = categoryLabel[post.categorySlug];
 
-export const getBlogReadingMinutes = (post) => {
+export const getBlogReadingMinutes = (post: BlogPost): number => {
   const body = [post.title, post.excerpt, post.introduction, ...post.sections.flatMap((section) => [section.heading, ...section.paragraphs, ...(section.bullets || [])]), ...(post.checklist || []), post.conclusion].join(" ");
   const words = body.trim().split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.ceil(words / 220));
 };
 
-export const getValidBlogDate = (value) => {
+export const getValidBlogDate = (value: string): number => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return 0;
   const [year, month, day] = value.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date.getTime() : 0;
 };
 
-export const getBlogPostBySlug = (slug) => blogPosts.find((post) => post.slug === slug || post.aliases?.includes(slug));
+export const getBlogPostBySlug = (slug: string): BlogPost | undefined => blogPosts.find((post) => post.slug === slug || post.aliases?.includes(slug));
 
-export const filterBlogPosts = (posts, { query = "", categorySlug = "all", sortBy = "curated" } = {}) => {
+export const filterBlogPosts = (posts: BlogPost[], { query = "", categorySlug = "all", sortBy = "curated" }: { query?: string; categorySlug?: string; sortBy?: string } = {}) => {
   const normalizedQuery = normalizeBlogText(query.trim());
   const filtered = posts.filter((post) => {
     const matchesCategory = categorySlug === "all" || post.categorySlug === categorySlug;
@@ -309,7 +337,7 @@ export const filterBlogPosts = (posts, { query = "", categorySlug = "all", sortB
   return filtered;
 };
 
-export const normalizeBlogText = (value = "") =>
+export const normalizeBlogText = (value: string = "") =>
   String(value)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

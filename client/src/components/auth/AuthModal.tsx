@@ -2,6 +2,12 @@ import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 
+interface AuthUser {
+  role?: string;
+  email?: string;
+  name?: string;
+}
+
 export const AuthModal = () => {
   const { isAuthModalOpen, closeAuthModal, login, register, authLoading } = useAuth();
   const [isRegisterMode, setIsRegisterMode] = useState(false);
@@ -27,7 +33,7 @@ export const AuthModal = () => {
 
   if (!isAuthModalOpen) return null;
 
-  const validatePassword = (pass) => {
+  const validatePassword = (pass: string) => {
     if (pass.length < 6) return "Mật khẩu phải có ít nhất 6 ký tự.";
     if (!/[A-Z]/.test(pass)) return "Mật khẩu phải có ít nhất 1 chữ hoa (A-Z).";
     if (!/[0-9]/.test(pass)) return "Mật khẩu phải có ít nhất 1 chữ số (0-9).";
@@ -39,13 +45,13 @@ export const AuthModal = () => {
     setAuthMsg(null);
   };
 
-  const handleChange = (e) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     setAuthMsg(null);
   };
 
-  const handleRedirectByRole = (loggedUser) => {
+  const handleRedirectByRole = (loggedUser: AuthUser | null | undefined) => {
     const role =
       loggedUser?.role ||
       (loggedUser?.email === "Vu69@gmail.com"
@@ -61,7 +67,7 @@ export const AuthModal = () => {
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setAuthMsg(null);
 

@@ -6,35 +6,41 @@ import { RoomCard } from "../components/rooms/RoomCard";
 import { apiRequest } from "../api/apiClient";
 import { useAuth } from "../contexts/AuthContext";
 import { normalizeRoomCategory, ROOM_CATEGORY } from "../utils/roomCategory";
+import type { AppDispatch, RootState } from "../store";
+import type { Room } from "../types/api";
+import { withStableKeys } from "../utils/stableReactKeys";
 
 const highlightSegments = (text = "", query = "") => {
   if (!query) return text;
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const regex = new RegExp(`(${escaped})`, "gi");
-  return String(text)
-    .split(regex)
-    .map((part, idx) =>
-      part.toLowerCase() === query.toLowerCase() ? (
-        <span key={idx} className="search-suggestion-highlight">
+  const segments = String(text).split(regex).map((part) => ({
+    part,
+    highlighted: part.toLowerCase() === query.toLowerCase(),
+  }));
+  return withStableKeys(segments, ({ part, highlighted }) => `${highlighted ? "match" : "text"}:${part}`)
+    .map(({ item: { part, highlighted }, key }) =>
+      highlighted ? (
+        <span key={key} className="search-suggestion-highlight">
           {part}
         </span>
       ) : (
-        <React.Fragment key={idx}>{part}</React.Fragment>
+        <React.Fragment key={key}>{part}</React.Fragment>
       )
     );
 };
 
 export const GuestHomePage = () => {
-  const dispatch = useDispatch();
-  const { items: rooms, loading } = useSelector((state) => state.rooms);
+  const dispatch = useDispatch<AppDispatch>();
+  const { items: rooms, loading } = useSelector((state: RootState) => state.rooms);
   const { isAuthenticated } = useAuth();
 
   const [searchInput, setSearchInput] = useState("");
   const [priceRange, setPriceRange] = useState("all");
   const [roomType, setRoomType] = useState("all");
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [bookmarkedIds, setBookmarkedIds] = useState([]);
-  const searchWrapperRef = useRef(null);
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
+  const searchWrapperRef = useRef<HTMLDivElement>(null);
 
   // Sử dụng custom hook useDebounce (Tiêu chí 4)
   const debouncedKeyword = useDebounce(searchInput, 250);
@@ -52,7 +58,7 @@ export const GuestHomePage = () => {
       }
       try {
         const res = await apiRequest("/users/bookmarks/list/all");
-        const ids = (res?.data?.rooms || []).map((r) => String(r._id || r.id));
+        const ids = (res?.data?.rooms || []).map((r: Room) => String(r._id || r.id));
         setBookmarkedIds(ids);
       } catch {
         // fallback handled inside RoomCard
@@ -63,9 +69,10 @@ export const GuestHomePage = () => {
 
   // Đóng hộp gợi ý khi click ra ngoài (useEffect có cleanup listener - Tiêu chí 4)
   useEffect(() => {
-    const handleClickOutside = (e) => {
+    const handleClickOutside = (e: MouseEvent) => {
       if (
         searchWrapperRef.current &&
+        e.target instanceof Node &&
         !searchWrapperRef.current.contains(e.target)
       ) {
         setShowSuggestions(false);
@@ -107,7 +114,7 @@ export const GuestHomePage = () => {
     const searchText = searchInput.trim();
     if (!searchText || searchText.length < 2) return [];
     const searchTextLower = searchText.toLowerCase();
-    const list = [];
+    const list: Array<{ type: "room" | "location"; text: string; subtitle: string; icon: string }> = [];
     const seen = new Set();
 
     rooms.forEach((room) => {
@@ -200,9 +207,9 @@ export const GuestHomePage = () => {
                     Không tìm thấy kết quả
                   </div>
                 ) : (
-                  suggestions.map((suggestion, idx) => (
+                  withStableKeys(suggestions, (suggestion) => `${suggestion.type}:${suggestion.text}:${suggestion.icon}`).map(({ item: suggestion, key }) => (
                     <div
-                      key={`${suggestion.type}-${idx}`}
+                      key={key}
                       className="search-suggestion-item"
                       onMouseDown={() => {
                         setSearchInput(suggestion.text);

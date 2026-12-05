@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { apiRequest, formatDateVN } from "../../api/apiClient";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { createAsyncActionLock } from "../../utils/asyncActionLock";
+import { withStableKeys } from "../../utils/stableReactKeys";
 
 export const LandlordRepairsPage = () => {
   const [requests, setRequests] = useState([]);
@@ -132,9 +133,9 @@ export const LandlordRepairsPage = () => {
 
                 {reqItem.images && reqItem.images.length > 0 && (
                   <div className="d-flex gap-2 mb-3">
-                    {reqItem.images.map((url, idx) => (
+                    {withStableKeys(reqItem.images, (url) => url).map(({ item: url, key }) => (
                       <img
-                        key={`${reqItem._id}_${idx}`}
+                        key={`${reqItem._id}_${key}`}
                         src={url}
                         alt="Ảnh sự cố"
                         style={{

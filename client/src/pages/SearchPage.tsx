@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchRoomsThunk } from "../store/slices/roomSlice";
+import type { AppDispatch, RootState } from "../store";
+import type { Room } from "../types/api";
+import { withStableKeys } from "../utils/stableReactKeys";
 import { RoomCard } from "../components/rooms/RoomCard";
 import { apiRequest } from "../api/apiClient";
 import { useAuth } from "../contexts/AuthContext";
@@ -27,22 +30,25 @@ const highlightSegments = (text = "", query = "") => {
   if (!query) return text;
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const regex = new RegExp(`(${escaped})`, "gi");
-  return String(text)
-    .split(regex)
-    .map((part, idx) =>
-      part.toLowerCase() === query.toLowerCase() ? (
-        <span key={idx} className="search-suggestion-highlight">
+  const segments = String(text).split(regex).map((part) => ({
+    part,
+    highlighted: part.toLowerCase() === query.toLowerCase(),
+  }));
+  return withStableKeys(segments, ({ part, highlighted }) => `${highlighted ? "match" : "text"}:${part}`)
+    .map(({ item: { part, highlighted }, key }) =>
+      highlighted ? (
+        <span key={key} className="search-suggestion-highlight">
           {part}
         </span>
       ) : (
-        <React.Fragment key={idx}>{part}</React.Fragment>
+        <React.Fragment key={key}>{part}</React.Fragment>
       )
     );
 };
 
 export const SearchPage = () => {
-  const dispatch = useDispatch();
-  const { items: rooms, loading, error: roomsError } = useSelector((state) => state.rooms);
+  const dispatch = useDispatch<AppDispatch>();
+  const { items: rooms, loading, error: roomsError } = useSelector((state: RootState) => state.rooms);
   const { isAuthenticated } = useAuth();
 
   const [searchText, setSearchText] = useState("");
@@ -51,14 +57,14 @@ export const SearchPage = () => {
   const [areaMax, setAreaMax] = useState(100);
   const [priceMin, setPriceMin] = useState(0);
   const [priceMax, setPriceMax] = useState(6000000);
-  const [selectedAmenities, setSelectedAmenities] = useState([]);
-  const [roomType, setRoomType] = useState(ROOM_CATEGORY.ALL);
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
+  const [roomType, setRoomType] = useState<string>(ROOM_CATEGORY.ALL);
   const [sortBy, setSortBy] = useState("default");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [bookmarkedIds, setBookmarkedIds] = useState([]);
-  const searchWrapperRef = useRef(null);
-  const filterToggleRef = useRef(null);
-  const filterCloseRef = useRef(null);
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
+  const searchWrapperRef = useRef<HTMLDivElement>(null);
+  const filterToggleRef = useRef<HTMLButtonElement>(null);
+  const filterCloseRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!sidebarOpen) return undefined;
@@ -66,7 +72,7 @@ export const SearchPage = () => {
     document.body.style.overflow = "hidden";
     filterCloseRef.current?.focus();
 
-    const handleKeyDown = (event) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSidebarOpen(false);
         filterToggleRef.current?.focus();
@@ -74,7 +80,7 @@ export const SearchPage = () => {
       }
       if (event.key !== "Tab") return;
       const focusable = Array.from(
-        document.querySelectorAll(".search-sidebar.show a[href], .search-sidebar.show button:not([disabled]), .search-sidebar.show input:not([disabled]), .search-sidebar.show select:not([disabled])")
+      document.querySelectorAll<HTMLElement>(".search-sidebar.show a[href], .search-sidebar.show button:not([disabled]), .search-sidebar.show input:not([disabled]), .search-sidebar.show select:not([disabled])")
       ).filter((element) => element.getClientRects().length > 0);
       if (!focusable.length) return;
       const first = focusable[0];
@@ -107,7 +113,7 @@ export const SearchPage = () => {
       }
       try {
         const res = await apiRequest("/users/bookmarks/list/all");
-        const ids = (res?.data?.rooms || []).map((r) => String(r._id || r.id));
+        const ids = (res?.data?.rooms || []).map((r: Room) => String(r._id || r.id));
         setBookmarkedIds(ids);
       } catch {
         // fallback handled inside RoomCard
@@ -117,9 +123,10 @@ export const SearchPage = () => {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    const handleClickOutside = (e) => {
+    const handleClickOutside = (e: MouseEvent) => {
       if (
         searchWrapperRef.current &&
+        e.target instanceof Node &&
         !searchWrapperRef.current.contains(e.target)
       ) {
         setShowSuggestions(false);
@@ -129,7 +136,7 @@ export const SearchPage = () => {
     return () => document.removeEventListener("click", handleClickOutside);
   }, []);
 
-  const toggleAmenity = (value) => {
+  const toggleAmenity = (value: string) => {
     setSelectedAmenities((prev) =>
       prev.includes(value)
         ? prev.filter((item) => item !== value)
@@ -152,7 +159,7 @@ export const SearchPage = () => {
     const kw = searchText.trim();
     if (!kw || kw.length < 2) return [];
     const kwLower = kw.toLowerCase();
-    const list = [];
+    const list: Array<{ type: "room" | "location"; text: string; subtitle: string; icon: string }> = [];
     const seen = new Set();
 
     rooms.forEach((room) => {
@@ -330,9 +337,9 @@ export const SearchPage = () => {
                     Không tìm thấy kết quả
                   </div>
                 ) : (
-                  suggestions.map((suggestion, idx) => (
+                  withStableKeys(suggestions, (suggestion) => `${suggestion.type}:${suggestion.text}:${suggestion.icon}`).map(({ item: suggestion, key }) => (
                     <div
-                      key={`${suggestion.type}-${idx}`}
+                      key={key}
                       className="search-suggestion-item"
                       onMouseDown={() => {
                         setSearchText(suggestion.text);
@@ -377,7 +384,7 @@ export const SearchPage = () => {
               style={{
                 "--range-left": `${(areaMin / 100) * 100}%`,
                 "--range-width": `${((areaMax - areaMin) / 100) * 100}%`,
-              }}
+              } as React.CSSProperties}
             >
               <input
                 type="range"
@@ -431,7 +438,7 @@ export const SearchPage = () => {
               style={{
                 "--range-left": `${(priceMin / 6000000) * 100}%`,
                 "--range-width": `${((priceMax - priceMin) / 6000000) * 100}%`,
-              }}
+              } as React.CSSProperties}
             >
               <input
                 type="range"
