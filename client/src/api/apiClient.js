@@ -1,4 +1,9 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
+import { resolveApiBaseUrl } from "./apiBaseUrl";
+
+const API_BASE_URL = resolveApiBaseUrl({
+  configuredUrl: import.meta.env.VITE_API_URL,
+  isDevelopment: import.meta.env.DEV,
+});
 
 export const formatVND = (amount) => {
   const num = Number(amount) || 0;
@@ -13,6 +18,10 @@ export const formatDateVN = (dateStr) => {
 };
 
 export const apiRequest = async (endpoint, options = {}) => {
+  if (!API_BASE_URL) {
+    throw new Error("Dịch vụ hiện chưa sẵn sàng. Vui lòng thử lại sau.");
+  }
+
   const token = localStorage.getItem("authToken");
   const { headers = {}, body, ...restOptions } = options;
 

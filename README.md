@@ -116,6 +116,12 @@ http://localhost:5173
 
 Khi chạy trên máy mới, cần kiểm tra cấu hình kết nối API giữa Frontend và Backend.
 
+### Cấu hình API khi triển khai
+
+Frontend dùng biến `VITE_API_URL` làm địa chỉ gốc của backend, bao gồm hậu tố `/api` (ví dụ `https://<backend-host>/api`). Đặt biến này trong môi trường **Production** của Vercel rồi build/deploy lại frontend. Khi chạy local, nếu không đặt biến này, client dùng `http://localhost:4000/api`; trong production, client không tự gọi `localhost` và yêu cầu biến phải được cấu hình.
+
+Backend cần được triển khai và truy cập công khai riêng; repository hiện không khai báo Express thành Vercel Function. Cấu hình `CLIENT_URL` trên backend bằng origin frontend production để CORS cho phép trang web gọi API. Cấu hình `GEMINI_API_KEY` và tùy chọn `GEMINI_MODEL` trên môi trường backend, không đặt khóa Gemini ở frontend.
+
 ## 8. Tạo dữ liệu mẫu bằng Seed
 
 Script seed:
