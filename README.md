@@ -86,6 +86,7 @@ CLIENT_URL=http://localhost:5173
 Các dịch vụ ngoài sử dụng biến môi trường riêng, tùy theo chức năng được bật.
 
 Lưu ý:
+
 - Không commit file `.env` lên GitHub.
 - Không sử dụng mật khẩu hoặc khóa bí mật thật trong README.
 - Chỉ sử dụng database thử nghiệm khi chạy seed.
@@ -136,18 +137,15 @@ Không chạy seed trên cơ sở dữ liệu đang chứa dữ liệu thật.
 
 ## 9. Tài khoản demo
 
-Các tài khoản dưới đây được khai báo trong script seed.
+Các tài khoản dùng để quay video demo RIPT Rental:
 
-| Vai trò | Email | Mật khẩu |
-|---|---|---|
-| Admin | Vu69@gmail.com | admin123 |
-| Chủ trọ | landlord@example.com | landlord123 |
-| Người thuê | user@example.com | user123 |
-| Người thuê | sinhvien2@example.com | user123 |
+| Vai trò    | Email                                                       | Mật khẩu        |
+| ---------- | ----------------------------------------------------------- | --------------- |
+| Chủ trọ    | [chutro01@ript.example](mailto:chutro01@ript.example)       | `RiptDemo!2026` |
+| Người thuê | [nguoithue01@ript.example](mailto:nguoithue01@ript.example) | `RiptDemo!2026` |
+| Admin      | [admin@ript.example](mailto:admin@ript.example)             | `RiptDemo!2026` |
 
-Chỉ dùng các tài khoản này trong môi trường demo sau khi seed thành công.
-
-Không sử dụng các mật khẩu này khi triển khai công khai.
+Đây là tài khoản demo
 
 ## 10. Kiểm tra dự án
 
@@ -204,6 +202,7 @@ Xem tại:
 - Trưởng nhóm kiểm tra và merge Pull Request.
 
 Nhánh công việc:
+
 - Dương: `feature/contracts`
 - Long: `feature/repairs-contacts`
 
