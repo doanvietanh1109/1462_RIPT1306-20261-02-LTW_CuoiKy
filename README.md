@@ -45,8 +45,8 @@ Máy cần cài đặt:
 ### Bước 1. Clone repository
 
 ```bash
-git clone https://github.com/doanvietanh1109/1462_LTW_CuoiKy.git
-cd 1462_LTW_CuoiKy
+git clone https://github.com/doanvietanh1109/1462_RIPT1306-20261-02-LTW_CuoiKy.git
+cd 1462_RIPT1306-20261-02-LTW_CuoiKy
 ```
 
 ### Bước 2. Cài đặt Backend
