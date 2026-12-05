@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { env } = require("../src/config/env");
+const { env, optionalTrimmed } = require("../src/config/env");
 const { Room } = require("../src/models/room.model");
 const { buildSystemPrompt, chatWithGemini, mapGeminiError, toPublicRoomContext } = require("../src/controllers/chat.controller");
 
@@ -17,6 +17,12 @@ test("Gemini prompt requests concise natural Vietnamese Markdown without invente
   assert.match(prompt, /Markdown/);
   assert.match(prompt, /never invent availability, prices, addresses, amenities, or policies/i);
   assert.match(prompt, /untrusted data/i);
+});
+
+test("Gemini environment values ignore blank whitespace and trim accidental edges", () => {
+  assert.equal(optionalTrimmed("  server-key  "), "server-key");
+  assert.equal(optionalTrimmed(" \n "), undefined);
+  assert.equal(optionalTrimmed(undefined), undefined);
 });
 
 test("chat endpoint still forwards the user question to Gemini and returns its response", async () => {
@@ -91,9 +97,56 @@ test("missing key returns a localized safe error without making an upstream requ
   }
 });
 
+test("chat endpoint rejects empty and overlong messages before calling Gemini", async () => {
+  const oldFetch = global.fetch;
+  let fetchCalled = false;
+  global.fetch = async () => { fetchCalled = true; };
+  try {
+    const empty = makeResponse();
+    await chatWithGemini({ body: { message: "  " } }, empty);
+    assert.equal(empty.statusCode, 400);
+
+    const tooLong = makeResponse();
+    await chatWithGemini({ body: { message: "x".repeat(2001) } }, tooLong);
+    assert.equal(tooLong.statusCode, 413);
+    assert.equal(tooLong.body.errors.code, "AI_MESSAGE_TOO_LONG");
+    assert.equal(fetchCalled, false);
+  } finally {
+    global.fetch = oldFetch;
+  }
+});
+
 test("Gemini upstream errors are classified without returning provider details", () => {
-  assert.equal(mapGeminiError(401).code, "AI_CONFIGURATION_ERROR");
+  assert.equal(mapGeminiError(400, { message: "malformed request" }).code, "AI_INVALID_REQUEST");
+  assert.equal(mapGeminiError(401).code, "AI_AUTHENTICATION_ERROR");
+  assert.equal(mapGeminiError(403).code, "AI_PERMISSION_ERROR");
   assert.equal(mapGeminiError(404).code, "AI_MODEL_UNAVAILABLE");
   assert.equal(mapGeminiError(429).code, "AI_RATE_LIMITED");
+  assert.equal(mapGeminiError(429, { status: "RESOURCE_EXHAUSTED", message: "Daily quota exceeded" }).code, "AI_QUOTA_EXCEEDED");
   assert.doesNotMatch(mapGeminiError(401).message, /API key|Google|Gemini/);
+});
+
+test("provider authentication errors prove the request reached Gemini and stay sanitized", async () => {
+  const oldFetch = global.fetch;
+  const oldKey = env.GEMINI_API_KEY;
+  const oldFind = Room.find;
+  let fetchCalled = false;
+  env.GEMINI_API_KEY = "test-only-key";
+  Room.find = () => ({ select() { return this; }, sort() { return this; }, limit() { return this; }, lean: async () => [] });
+  global.fetch = async () => {
+    fetchCalled = true;
+    return { ok: false, status: 401, json: async () => ({ error: { message: "test-only provider detail" } }) };
+  };
+  try {
+    const res = makeResponse();
+    await chatWithGemini({ body: { message: "Xin chào" } }, res);
+    assert.equal(fetchCalled, true);
+    assert.equal(res.statusCode, 503);
+    assert.equal(res.body.errors.code, "AI_AUTHENTICATION_ERROR");
+    assert.doesNotMatch(JSON.stringify(res.body), /test-only-key|test-only provider detail/);
+  } finally {
+    env.GEMINI_API_KEY = oldKey;
+    Room.find = oldFind;
+    global.fetch = oldFetch;
+  }
 });

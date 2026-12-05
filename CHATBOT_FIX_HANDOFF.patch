@@ -1,0 +1,564 @@
+diff --git a/CHATBOT_FIX_HANDOFF.md b/CHATBOT_FIX_HANDOFF.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..2bbf3846dd514e038b0ec410f7cef7ff6487cc99
+--- /dev/null
++++ b/CHATBOT_FIX_HANDOFF.md
+@@ -0,0 +1,56 @@
++# Bàn giao sửa lỗi chatbot production
++
++## Trạng thái
++
++- Phương án: giữ chatbot trên backend Render; frontend Vercel tiếp tục gọi API base Render qua `VITE_API_URL`.
++- Production đã xác nhận gửi `POST https://ript-rental-api.onrender.com/api/chat/gemini`, nhận HTTP 503 và `errors.code = AI_CONFIGURATION_ERROR`.
++- Trong source backend tại base revision, code đó chỉ được trả sau khi Gemini trả 400/401/403. Thiếu key có nhánh riêng `AI_UNAVAILABLE` trước khi gọi Gemini. Do đó, nếu production đang chạy đúng mapping đó, request có tới Gemini; key không thể kết luận là thiếu. Cấu hình Render và deployment SHA chưa được kiểm tra nên chưa kết luận được nguyên nhân 400/401/403.
++- Source được sửa để phân biệt request không hợp lệ, authentication, permission, model, quota/rate, network và timeout; lỗi provider không trả raw body/key cho browser.
++- Chưa push, deploy, đổi Dashboard/env hoặc kiểm thử website sau deploy. **Production chưa được xác nhận đã sửa.**
++
++## File đã sửa
++
++- Đã sửa: `client/src/components/common/ChatbotWidget.jsx`, `server/src/config/env.js`, `server/src/controllers/chat.controller.js`, `server/package.json`, `server/package-lock.json`, `server/test/chat-prompt.test.js`.
++- File mới: `server/src/services/gemini.service.cjs`, `server/test/chat-http-integration.test.js`, `VERCEL_CHATBOT_DEPLOY_GUIDE.md`, tài liệu bàn giao này.
++- `CHATBOT_FIX_HANDOFF.patch` là patch áp dụng từ base revision bên dưới; patch chứa toàn bộ file đã sửa và file mới nêu trên, bao gồm cả `server/package-lock.json`. Patch không tự chứa chính nó.
++- Không còn file Function `client/api/chat/gemini.js`, `client/lib/chatGeminiCore.cjs`, chat client same-origin `client/src/api/chatApi.js` hoặc test Function `client/test/chat-vercel-function.test.js`. `client/vercel.json` chỉ giữ SPA rewrite như base.
++
++Đã bỏ Function `/api/chat/gemini` và chat client same-origin đang có trong working tree, vì lựa chọn là giữ Render. Các API nghiệp vụ khác vẫn dùng `apiRequest`/`VITE_API_URL`, không đổi route hay contract. Không thêm dependency, secret, schema DB, seed hoặc migration.
++
++## Nhận patch trong clone đích
++
++Patch được tạo trên base `b4460a9508c1098c2acf0b1909bf91046b26eebb`. Chuyển file `CHATBOT_FIX_HANDOFF.patch` riêng cùng hai tài liệu bàn giao. Trong clone đích, checkout đúng base (hoặc đối chiếu và xử lý diff nếu branch đã tiến lên), kiểm tra working tree trước rồi chạy từ repository root:
++
++```sh
++git apply --check CHATBOT_FIX_HANDOFF.patch
++git apply CHATBOT_FIX_HANDOFF.patch
++git diff --check
++git status --short
++```
++
++Sau áp dụng, xác nhận status có đủ sáu file đã sửa và bốn file mới như danh sách trên; riêng lockfile phải hiện `server/package-lock.json`. Chạy lại test/build trước khi bạn tự commit/push.
++
++## Việc người deploy cần thực hiện
++
++1. Xác nhận đúng repository, branch và Render service đang chạy backend trong thư mục `server/`.
++2. Xem Render Events/Logs và deployment SHA; không hiển thị env hoặc key. Dùng `VERCEL_CHATBOT_DEPLOY_GUIDE.md` để kiểm tra các giá trị 400/401/403 trước đây chưa thể phân biệt từ response cũ.
++3. Cấu hình Render Root Directory `server`, Build `npm ci`, Start `npm start`, Node `>=22 <26`.
++4. Xác nhận `GEMINI_API_KEY` có mặt phía server và key/project được phép gọi Gemini. Để `GEMINI_MODEL` trống dùng default `gemini-2.5-flash`, hoặc dùng model ID đã xác nhận. Lưu env rồi deploy/restart để backend nhận cấu hình mới.
++5. Xác nhận Vercel Production có `VITE_API_URL=https://ript-rental-api.onrender.com/api`. Nếu thay đổi, tạo frontend deployment mới. Không thêm Gemini key vào Vercel/client.
++6. Deploy commit source này theo quy trình của bạn. Sau đó thử đúng một câu hỏi từ website production, kiểm tra Network là POST tới Render và response JSON `success: true`, `data.reply` không rỗng.
++7. Kiểm tra một luồng API nghiệp vụ (đăng nhập, tìm/list phòng, hoặc thao tác hiện có) để bảo đảm không regression.
++
++Đừng báo “production fixed” trước khi bước 6 thành công. Xem bảng xử lý code và checklist đầy đủ trong `VERCEL_CHATBOT_DEPLOY_GUIDE.md`.
++
++## Giới hạn
++
++Không có Render Dashboard/logs, Vercel config hoặc Gemini key/project console trong phiên này. Không gọi Gemini thật. Test dùng fetch mock. Production commit chưa đối chiếu; kết luận về `AI_CONFIGURATION_ERROR` được xác nhận từ mapping source hiện có và phải đối chiếu deployment SHA trước khi gán chắc chắn cho tiến trình production.
++
++## Kiểm tra source gần nhất
++
++- Frontend `npm test`: 43/43 đạt.
++- Backend `npm test`: 83/83 đạt, gồm route contract test và mock upstream auth error.
++- Frontend `npm run typecheck` và `npm run build`: đạt.
++- `node --check` các file backend đã sửa, `git diff --check`: đạt.
++- Bundle frontend không chứa `GEMINI_API_KEY` identifier hoặc credential thử nghiệm.
++- Trạng thái hiện tại là thay đổi chưa commit trên branch `feat/room-category-typescript`; không push/deploy.
+diff --git a/VERCEL_CHATBOT_DEPLOY_GUIDE.md b/VERCEL_CHATBOT_DEPLOY_GUIDE.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..5adb9ff58a215d8fa837326ac5a4a517bf8a55d6
+--- /dev/null
++++ b/VERCEL_CHATBOT_DEPLOY_GUIDE.md
+@@ -0,0 +1,89 @@
++# Hướng dẫn đưa chatbot Render lên production
++
++## Phương án đã chọn
++
++Giữ kiến trúc hiện tại: frontend trên Vercel gọi `POST https://ript-rental-api.onrender.com/api/chat/gemini`; backend Render gọi Gemini. Không tạo Vercel Function cho chatbot. Bằng chứng production đã bắt được request tới Render và JSON `AI_CONFIGURATION_ERROR`; do đó request đã tới backend đang phục vụ production. Sửa/configure đúng backend này là đường ít thay đổi nhất.
++
++Frontend gọi qua `VITE_API_URL`, biến này cũng là API base URL của các tính năng nghiệp vụ. Giữ nó trỏ tới backend Render hiện hành, không đổi API nghiệp vụ sang route chatbot riêng.
++
++## Điều đã xác định về `AI_CONFIGURATION_ERROR`
++
++Trong source backend tại base revision trước thay đổi, `mapGeminiError()` tạo code này chỉ khi HTTP response từ Gemini là **400, 401 hoặc 403**; handler đổi status thành **503**. Nhánh thiếu `GEMINI_API_KEY` chạy trước lệnh `fetch` và trả `503 AI_UNAVAILABLE`, nên thiếu key hoàn toàn không tạo `AI_CONFIGURATION_ERROR` trong source đó. Với code mapping này, đã có request upstream tới `generateContent` trước lỗi.
++
++Code cũ gộp ba lỗi khác nhau thành một code. Bản sửa hiện phân loại:
++
++| Gemini status | Code sau bản sửa | Diễn giải cần kiểm tra |
++|---|---|---|
++| 400 | `AI_INVALID_REQUEST` (HTTP 400 cho caller) | Payload/model parameter/API request không hợp lệ; kiểm tra mã nguồn/deployment và model value. |
++| 401 | `AI_AUTHENTICATION_ERROR` (HTTP 503 cho caller) | Gemini không chấp nhận credential gửi từ backend; kiểm tra secret/key/project/API access. |
++| 403 | `AI_PERMISSION_ERROR` (HTTP 503 cho caller) | Credential tới được provider nhưng project/key không được phép dùng API/model hoặc bị policy/quota access chặn. |
++| 404 | `AI_MODEL_UNAVAILABLE` (HTTP 503) | Model hoặc endpoint không tồn tại/không khả dụng cho request. |
++| 429 | `AI_RATE_LIMITED` hoặc `AI_QUOTA_EXCEEDED` (HTTP 503) | Rate/quota/billing; bản sửa phân loại quota khi provider error có tín hiệu quota. |
++
++Mã cũ không giữ lại body Gemini trong response để phân biệt 400 cụ thể. Không thể xác định từ mã `AI_CONFIGURATION_ERROR` duy nhất rằng key sai, model sai hay policy/project sai. Không đọc hoặc đưa giá trị key vào log.
++
++## Người deploy cần làm
++
++### 1. Xác nhận đúng source và service
++
++Repo source có thư mục `client/` và `server/`. Xác nhận Render service `ript-rental-api` đang build đúng repo/branch và backend từ thư mục `server/`. Không chạy seed/migration.
++
++Thiết lập service Render:
++
++| Trường | Giá trị |
++|---|---|
++| Root Directory | `server` |
++| Runtime | Node.js, version trong khoảng `>=22 <26` (hoặc Node 24 LTS) |
++| Build Command | `npm ci` |
++| Start Command | `npm start` |
++
++`server/package.json` hiện khai báo `engines.node` là `>=22 <26`. Render lấy phiên bản Node theo cấu hình service, `.node-version`/`.nvmrc` hoặc package `engines`; xác nhận Build Logs cho thấy Node phù hợp trước khi kiểm tra runtime. Xem [Render: Setting Your Node.js Version](https://render.com/docs/node-version).
++
++### 2. Cấu hình Render Environment
++
++Trong Render Dashboard → service `ript-rental-api` → Environment:
++
++| Biến | Hướng dẫn |
++|---|---|
++| `GEMINI_API_KEY` | Bắt buộc. Đặt API key có quyền gọi Gemini Developer API trong secret env phía server. Không dán vào source, frontend `VITE_*`, ticket, log hay request từ browser. |
++| `GEMINI_MODEL` | Tùy chọn. Tạm thời xóa/để trống để dùng default source `gemini-2.5-flash`, hoặc đặt chính xác model đã xác nhận được phép dùng với key/project này. Không dùng giá trị hiển thị tên thương mại thay cho model ID. |
++| `NODE_VERSION` | Tuỳ chọn nếu muốn pin runtime; đặt version Node thuộc khoảng source cho phép, hiện khuyến nghị `24.22.1`. |
++
++Kiểm tra key trong provider console bằng người có quyền, nhưng **không đọc, in hoặc gửi giá trị key cho Codex**. Nếu thay env, lưu và deploy/restart đúng service để tiến trình mới nhận biến. Không bật log dump env.
++
++### 3. Xác nhận frontend Vercel trỏ đúng backend
++
++Trong Vercel Project → Settings → Environment Variables, xác nhận `VITE_API_URL` cho Production là:
++
++```text
++https://ript-rental-api.onrender.com/api
++```
++
++Giữ các biến build hiện có của frontend. Thay đổi `VITE_API_URL` cần một frontend deployment mới vì Vite nhúng biến lúc build. Không thêm `GEMINI_API_KEY` vào Vercel frontend; Gemini key chỉ ở Render server.
++
++### 4. Sau deploy: xác minh từng bước
++
++1. Trong Render Events/Logs xác nhận deploy commit chứa bản sửa hoàn tất, service khởi động thành công, không có crash do runtime/dependency.
++2. Mở website production → DevTools → Network; gửi đúng một tin nhắn ngắn.
++3. Xác nhận Request URL là `https://ript-rental-api.onrender.com/api/chat/gemini`, method `POST`, body chỉ chứa `message`, response là JSON. Không chụp/ghi lại request headers có key.
++4. Thành công là HTTP 200 với `success: true` và `data.reply` không rỗng; chatbot hiển thị câu trả lời và Network không có request tới localhost hoặc `/api/chat/gemini` same-origin Vercel.
++5. Kiểm tra các chức năng nghiệp vụ (đăng nhập, danh sách/tìm kiếm phòng và một thao tác hiện có) vẫn gọi cùng API base Render và hoạt động.
++6. Chỉ báo đã sửa production sau khi có request thật thành công ở website. Một build/test mock không đủ.
++
++### 5. Nếu chatbot vẫn lỗi
++
++Sau bản sửa, response `errors.code` cho biết nhánh đã xảy ra. Chia sẻ với người bảo trì chỉ timestamp, deployment SHA, URL/method/status, `errors.code`, và log đã khử bí mật. Không gửi request headers, env dump, API key hoặc provider body chứa metadata nhạy cảm.
++
++| Code | Việc kiểm tra tiếp theo |
++|---|---|
++| `AI_UNAVAILABLE` | Biến `GEMINI_API_KEY` không được tiến trình backend nhận. Xác nhận đúng service/environment và redeploy sau khi thêm. |
++| `AI_AUTHENTICATION_ERROR` | Kiểm tra key có hợp lệ, không có dấu quote/whitespace dư, thuộc project/API phù hợp. Không đổi model trước khi xem log an toàn/provider console. |
++| `AI_PERMISSION_ERROR` | Kiểm tra quyền API/model, project/key policy, trạng thái/quota access của provider. |
++| `AI_INVALID_REQUEST` | Kiểm tra model ID, body/parameter và commit chạy trên Render. Không coi đây tự động là thiếu key. |
++| `AI_MODEL_UNAVAILABLE` | Xác nhận model ID được liệt kê/cho phép cho project/key đang dùng; bỏ `GEMINI_MODEL` để thử default nếu cần. |
++| `AI_QUOTA_EXCEEDED` / `AI_RATE_LIMITED` | Kiểm tra quota, billing và giới hạn request của provider. |
++| `AI_NETWORK_ERROR` / `AI_TIMEOUT` | Kiểm tra kết nối outbound và thời gian xử lý Render/provider; không in thông tin nhạy cảm. |
++
++## Vì sao không chuyển chatbot sang Vercel Function ở đợt này
++
++Vercel Function là một kiến trúc khác, cần `GEMINI_API_KEY` thêm ở Vercel, đổi frontend sang same-origin, kiểm tra Root Directory/routing/deployment, và bản Function hiện không lấy inventory MongoDB. Trong khi đó production đã đi tới backend Render; `AI_CONFIGURATION_ERROR` là phản hồi được backend tạo sau lỗi Gemini. Chuyển sang Vercel không khắc phục credential/model/quyền chưa rõ, làm tăng thay đổi và có thể bỏ ngữ cảnh danh sách phòng. Vì vậy source đã bỏ Function/chat client riêng để chỉ còn đường Render.
+diff --git a/client/src/components/common/ChatbotWidget.jsx b/client/src/components/common/ChatbotWidget.jsx
+index b904bd16d0416bd972df09d502c028cf1b6441f3..33d50cd20f9775eb8b76e944bf1008af35760f4e 100644
+--- a/client/src/components/common/ChatbotWidget.jsx
++++ b/client/src/components/common/ChatbotWidget.jsx
+@@ -14,6 +14,7 @@ export const ChatbotWidget = () => {
+   const [messages, setMessages] = useState([INITIAL_BOT_MESSAGE]);
+   const [sending, setSending] = useState(false);
+   const contentRef = useRef(null);
++  const sendingRef = useRef(false);
+ 
+   useEffect(() => {
+     const handleToggleEvent = () => {
+@@ -39,7 +40,7 @@ export const ChatbotWidget = () => {
+ 
+   const handleSendMessage = async () => {
+     const trimmed = input.trim();
+-    if (!trimmed || sending) return;
++    if (!trimmed || sendingRef.current) return;
+ 
+     const userMsg = {
+       id: `user-${Date.now()}`,
+@@ -49,12 +50,13 @@ export const ChatbotWidget = () => {
+ 
+     setMessages((prev) => [...prev, userMsg]);
+     setInput("");
++    sendingRef.current = true;
+     setSending(true);
+ 
+     try {
+       const response = await apiRequest("/chat/gemini", {
+         method: "POST",
+-        body: JSON.stringify({ message: trimmed }),
++        body: { message: trimmed },
+       });
+       const reply =
+         response?.data?.reply ||
+@@ -68,11 +70,15 @@ export const ChatbotWidget = () => {
+         },
+       ]);
+     } catch (error) {
+-      const fallbackMessage = "Xin lỗi, trợ lý AI hiện tạm thời không khả dụng. Vui lòng thử lại sau.";
+-      const friendlyMessage = [
+-        "Trợ lý AI đang bận. Vui lòng thử lại sau ít phút.",
+-        "Trợ lý AI phản hồi chậm. Vui lòng thử lại sau.",
+-      ].includes(error?.message) ? error.message : fallbackMessage;
++      const friendlyMessages = {
++        AI_RATE_LIMITED: "Hệ thống đang quá tải, vui lòng thử lại sau.",
++        AI_TIMEOUT: "Trợ lý AI phản hồi chậm. Vui lòng thử lại sau.",
++        AI_NETWORK_ERROR: "Không thể kết nối tới máy chủ. Vui lòng thử lại sau.",
++        AI_MESSAGE_TOO_LONG: "Tin nhắn quá dài. Vui lòng rút gọn rồi thử lại.",
++      };
++      const errorCode = error?.details?.code || error?.code;
++      const friendlyMessage = friendlyMessages[errorCode]
++        || "Xin lỗi, trợ lý AI hiện tạm thời không khả dụng. Vui lòng thử lại sau.";
+       setMessages((prev) => [
+         ...prev,
+         {
+@@ -82,6 +88,7 @@ export const ChatbotWidget = () => {
+         },
+       ]);
+     } finally {
++      sendingRef.current = false;
+       setSending(false);
+     }
+   };
+diff --git a/server/package-lock.json b/server/package-lock.json
+index f0b3fb5c13211673b81959c052ac270fe4d9bfc9..80debc235a19f2486f50378c5612d304eca614f8 100644
+--- a/server/package-lock.json
++++ b/server/package-lock.json
+@@ -8,6 +8,9 @@
+       "name": "backend",
+       "version": "1.0.0",
+       "license": "ISC",
++      "engines": {
++        "node": ">=22 <26"
++      },
+       "dependencies": {
+         "bcrypt": "^6.0.0",
+         "cloudinary": "^2.10.0",
+diff --git a/server/package.json b/server/package.json
+index 3b0e859f8f7e8820c34658e2077620586803387d..98f8a04d68d3ba021b7e347746d443e3fb3b6d00 100644
+--- a/server/package.json
++++ b/server/package.json
+@@ -13,6 +13,9 @@
+   "author": "",
+   "license": "ISC",
+   "type": "commonjs",
++  "engines": {
++    "node": ">=22 <26"
++  },
+   "dependencies": {
+     "bcrypt": "^6.0.0",
+     "cloudinary": "^2.10.0",
+diff --git a/server/src/config/env.js b/server/src/config/env.js
+index c90a728a338078ab7d0aa55b3b178129ef76f0d7..e13f0b3499ee2aca7af63216132f8af2f05fdee4 100644
+--- a/server/src/config/env.js
++++ b/server/src/config/env.js
+@@ -2,6 +2,8 @@ const dotenv = require("dotenv");
+ 
+ dotenv.config();
+ 
++const optionalTrimmed = (value) => typeof value === "string" && value.trim() ? value.trim() : undefined;
++
+ const jwtSecret = process.env.JWT_SECRET || (process.env.NODE_ENV === "production" ? "" : "local-development-only-not-for-deployment");
+ if (process.env.NODE_ENV === "production" && jwtSecret.length < 32) {
+   throw new Error("JWT_SECRET must be configured with at least 32 characters in production");
+@@ -20,8 +22,8 @@ const env = {
+   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
+   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+-  GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+-  GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-2.5-flash",
++  GEMINI_API_KEY: optionalTrimmed(process.env.GEMINI_API_KEY),
++  GEMINI_MODEL: optionalTrimmed(process.env.GEMINI_MODEL) || "gemini-2.5-flash",
+ };
+ 
+-module.exports = { env };
++module.exports = { env, optionalTrimmed };
+diff --git a/server/src/controllers/chat.controller.js b/server/src/controllers/chat.controller.js
+index 6e3d86f487ca3487e55f70f05ad9fd7e173bb39a..463163436785fa84ba43a89603fbe0fbdc9ddb0e 100644
+--- a/server/src/controllers/chat.controller.js
++++ b/server/src/controllers/chat.controller.js
+@@ -2,10 +2,10 @@ const { env } = require("../config/env");
+ const { Room } = require("../models/room.model");
+ const { normalizeRoomCategory } = require("../utils/roomCategory");
+ const { sendError, sendSuccess } = require("../utils/response");
++const { generateGeminiReply, mapGeminiError, UNAVAILABLE_MESSAGE } = require("../services/gemini.service.cjs");
+ 
+-const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+ const MAX_CONTEXT_ROOMS = 100;
+-const UNAVAILABLE_MESSAGE = "Xin lỗi, trợ lý AI hiện tạm thời không khả dụng. Vui lòng thử lại sau.";
++const MAX_MESSAGE_LENGTH = 2000;
+ 
+ const getPublicRooms = async () => Room.find({ status: "available" })
+   .select("title category price district area amenities status")
+@@ -35,18 +35,14 @@ const buildSystemPrompt = (rooms = []) => {
+   ].join(" ");
+ };
+ 
+-const mapGeminiError = (status) => {
+-  if (status === 429) return { statusCode: 503, code: "AI_RATE_LIMITED", message: "Trợ lý AI đang bận. Vui lòng thử lại sau ít phút." };
+-  if (status === 404) return { statusCode: 503, code: "AI_MODEL_UNAVAILABLE", message: UNAVAILABLE_MESSAGE };
+-  if (status === 400 || status === 401 || status === 403) return { statusCode: 503, code: "AI_CONFIGURATION_ERROR", message: UNAVAILABLE_MESSAGE };
+-  return { statusCode: 502, code: "AI_UPSTREAM_ERROR", message: UNAVAILABLE_MESSAGE };
+-};
+-
+ const chatWithGemini = async (req, res) => {
+   const { message } = req.body || {};
+   if (!message || typeof message !== "string" || !message.trim()) {
+     return sendError(res, "Message is required", null, 400);
+   }
++  if (message.trim().length > MAX_MESSAGE_LENGTH) {
++    return sendError(res, "Tin nhắn quá dài. Vui lòng giới hạn trong 2000 ký tự.", { code: "AI_MESSAGE_TOO_LONG" }, 413);
++  }
+ 
+   if (!env.GEMINI_API_KEY) {
+     return sendError(res, UNAVAILABLE_MESSAGE, { code: "AI_UNAVAILABLE" }, 503);
+@@ -61,48 +57,17 @@ const chatWithGemini = async (req, res) => {
+     }
+ 
+     const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+-    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`;
+-    const geminiResponse = await fetch(endpoint, {
+-      method: "POST",
+-      headers: {
+-        "Content-Type": "application/json",
+-        "x-goog-api-key": env.GEMINI_API_KEY,
+-      },
+-      signal: AbortSignal.timeout(20000),
+-      body: JSON.stringify({
+-        systemInstruction: {
+-          parts: [{ text: buildSystemPrompt(rooms) }],
+-        },
+-        contents: [{ role: "user", parts: [{ text: message.trim() }] }],
+-      }),
++    const reply = await generateGeminiReply({
++      message,
++      apiKey: env.GEMINI_API_KEY,
++      model,
++      systemPrompt: buildSystemPrompt(rooms),
++      timeoutMs: 18000,
+     });
+-
+-    if (!geminiResponse.ok) {
+-      const mapped = mapGeminiError(geminiResponse.status);
+-      console.error("Gemini request failed:", { status: geminiResponse.status, code: mapped.code });
+-      return sendError(res, mapped.message, { code: mapped.code }, mapped.statusCode);
+-    }
+-
+-    const payload = await geminiResponse.json().catch(() => ({}));
+-    const parts = payload?.candidates?.[0]?.content?.parts;
+-    const reply = Array.isArray(parts)
+-      ? parts.map((part) => part?.text || "").join("").trim()
+-      : "";
+-    if (!reply) {
+-      console.error("Gemini returned an empty response");
+-      return sendError(res, UNAVAILABLE_MESSAGE, { code: "AI_EMPTY_RESPONSE" }, 502);
+-    }
+-
+     return sendSuccess(res, "Chat response generated", { reply, model });
+   } catch (error) {
+-    const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+-    console.error("Gemini request failed:", timedOut ? "timeout" : (error?.name || "NetworkError"));
+-    return sendError(
+-      res,
+-      timedOut ? "Trợ lý AI phản hồi chậm. Vui lòng thử lại sau." : UNAVAILABLE_MESSAGE,
+-      { code: timedOut ? "AI_TIMEOUT" : "AI_NETWORK_ERROR" },
+-      503,
+-    );
++    console.error("Gemini request failed:", { code: error?.code || "AI_ERROR", name: error?.name || "Error" });
++    return sendError(res, error?.message || UNAVAILABLE_MESSAGE, { code: error?.code || "AI_ERROR" }, error?.statusCode || 502);
+   }
+ };
+ 
+diff --git a/server/src/services/gemini.service.cjs b/server/src/services/gemini.service.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a1c0510ab9cef488dd08d88837030ea03f311aa1
+--- /dev/null
++++ b/server/src/services/gemini.service.cjs
+@@ -0,0 +1,53 @@
++const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
++const UNAVAILABLE_MESSAGE = "Xin lỗi, trợ lý AI hiện tạm thời không khả dụng. Vui lòng thử lại sau.";
++
++const mapGeminiError = (status, providerError = {}) => {
++  if (status === 429) {
++    const detail = `${providerError.status || ""} ${providerError.message || ""}`.toLowerCase();
++    const isQuota = /quota|billing|daily limit/.test(detail);
++    return { statusCode: 503, code: isQuota ? "AI_QUOTA_EXCEEDED" : "AI_RATE_LIMITED", message: "Trợ lý AI đang bận. Vui lòng thử lại sau ít phút." };
++  }
++  if (status === 404) return { statusCode: 503, code: "AI_MODEL_UNAVAILABLE", message: UNAVAILABLE_MESSAGE };
++  if (status === 401) return { statusCode: 503, code: "AI_AUTHENTICATION_ERROR", message: UNAVAILABLE_MESSAGE };
++  if (status === 403) return { statusCode: 503, code: "AI_PERMISSION_ERROR", message: UNAVAILABLE_MESSAGE };
++  if (status === 400) return { statusCode: 400, code: "AI_INVALID_REQUEST", message: "Không thể xử lý yêu cầu này. Hãy thử diễn đạt lại." };
++  return { statusCode: 502, code: "AI_UPSTREAM_ERROR", message: UNAVAILABLE_MESSAGE };
++};
++
++const createChatError = (statusCode, code, message) => Object.assign(new Error(message), { statusCode, code });
++
++const generateGeminiReply = async ({ message, apiKey, model = "gemini-2.5-flash", systemPrompt, fetchImpl = fetch, timeoutMs = 18000 }) => {
++  if (!apiKey) throw createChatError(503, "AI_UNAVAILABLE", UNAVAILABLE_MESSAGE);
++  const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`;
++  let response;
++  try {
++    response = await fetchImpl(endpoint, {
++      method: "POST",
++      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
++      signal: AbortSignal.timeout(timeoutMs),
++      body: JSON.stringify({
++        ...(systemPrompt ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
++        contents: [{ role: "user", parts: [{ text: message.trim() }] }],
++      }),
++    });
++  } catch (error) {
++    const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
++    throw createChatError(timedOut ? 504 : 502, timedOut ? "AI_TIMEOUT" : "AI_NETWORK_ERROR", timedOut ? "Trợ lý AI phản hồi chậm. Vui lòng thử lại." : UNAVAILABLE_MESSAGE);
++  }
++
++  if (!response.ok) {
++    let providerError = {};
++    try { providerError = (await response.json())?.error || {}; } catch { /* Do not expose provider response bodies. */ }
++    throw Object.assign(new Error("Gemini request failed"), mapGeminiError(response.status, providerError));
++  }
++  let payload;
++  try { payload = await response.json(); } catch {
++    throw createChatError(502, "AI_INVALID_RESPONSE", UNAVAILABLE_MESSAGE);
++  }
++  const parts = payload?.candidates?.[0]?.content?.parts;
++  const reply = Array.isArray(parts) ? parts.map((part) => part?.text || "").join("").trim() : "";
++  if (!reply) throw createChatError(502, "AI_EMPTY_RESPONSE", UNAVAILABLE_MESSAGE);
++  return reply;
++};
++
++module.exports = { generateGeminiReply, mapGeminiError, UNAVAILABLE_MESSAGE };
+diff --git a/server/test/chat-http-integration.test.js b/server/test/chat-http-integration.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b845c732b63a029c87d4b92415596501831fc73c
+--- /dev/null
++++ b/server/test/chat-http-integration.test.js
+@@ -0,0 +1,45 @@
++const test = require("node:test");
++const assert = require("node:assert/strict");
++const router = require("../src/routes/chat.routes");
++const { env } = require("../src/config/env");
++const { Room } = require("../src/models/room.model");
++
++test("Express chatbot route preserves JSON API contract with Gemini mocked", async () => {
++  const oldFetch = global.fetch;
++  const oldFind = Room.find;
++  const oldKey = env.GEMINI_API_KEY;
++  const oldModel = env.GEMINI_MODEL;
++  env.GEMINI_API_KEY = "local-integration-only";
++  env.GEMINI_MODEL = "gemini-local-test";
++  Room.find = () => ({
++    select() { return this; }, sort() { return this; }, limit() { return this; },
++    lean: async () => [{ title: "Phòng test", category: "Phòng trọ", price: 2500000, district: "Cầu Giấy", area: 20, amenities: ["Wi-Fi"] }],
++  });
++  global.fetch = async (_url, options) => {
++    assert.equal(JSON.parse(options.body).contents[0].parts[0].text, "Xin chào");
++    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Xin chào từ Gemini giả lập." }] } }] }), { status: 200 });
++  };
++  try {
++    const req = { method: "POST", url: "/gemini", body: { message: "Xin chào" } };
++    const res = {
++      statusCode: 200, body: null,
++      status(code) { this.statusCode = code; return this; },
++      json(value) { this.body = value; return this; },
++    };
++    await new Promise((resolve, reject) => {
++      router.handle(req, res, (error) => error ? reject(error) : resolve());
++      setImmediate(resolve);
++    });
++    assert.equal(res.statusCode, 200);
++    assert.deepEqual(res.body, {
++      success: true,
++      message: "Chat response generated",
++      data: { reply: "Xin chào từ Gemini giả lập.", model: "gemini-local-test" },
++    });
++  } finally {
++    global.fetch = oldFetch;
++    Room.find = oldFind;
++    env.GEMINI_API_KEY = oldKey;
++    env.GEMINI_MODEL = oldModel;
++  }
++});
+diff --git a/server/test/chat-prompt.test.js b/server/test/chat-prompt.test.js
+index e9765bd79488af9bd659ae3a8680f359aaf9117c..55f465fc6b5d0f7cc056d533be09115096c598a7 100644
+--- a/server/test/chat-prompt.test.js
++++ b/server/test/chat-prompt.test.js
+@@ -1,6 +1,6 @@
+ const test = require("node:test");
+ const assert = require("node:assert/strict");
+-const { env } = require("../src/config/env");
++const { env, optionalTrimmed } = require("../src/config/env");
+ const { Room } = require("../src/models/room.model");
+ const { buildSystemPrompt, chatWithGemini, mapGeminiError, toPublicRoomContext } = require("../src/controllers/chat.controller");
+ 
+@@ -19,6 +19,12 @@ test("Gemini prompt requests concise natural Vietnamese Markdown without invente
+   assert.match(prompt, /untrusted data/i);
+ });
+ 
++test("Gemini environment values ignore blank whitespace and trim accidental edges", () => {
++  assert.equal(optionalTrimmed("  server-key  "), "server-key");
++  assert.equal(optionalTrimmed(" \n "), undefined);
++  assert.equal(optionalTrimmed(undefined), undefined);
++});
++
+ test("chat endpoint still forwards the user question to Gemini and returns its response", async () => {
+   const oldFetch = global.fetch;
+   const oldFind = Room.find;
+@@ -91,9 +97,56 @@ test("missing key returns a localized safe error without making an upstream requ
+   }
+ });
+ 
++test("chat endpoint rejects empty and overlong messages before calling Gemini", async () => {
++  const oldFetch = global.fetch;
++  let fetchCalled = false;
++  global.fetch = async () => { fetchCalled = true; };
++  try {
++    const empty = makeResponse();
++    await chatWithGemini({ body: { message: "  " } }, empty);
++    assert.equal(empty.statusCode, 400);
++
++    const tooLong = makeResponse();
++    await chatWithGemini({ body: { message: "x".repeat(2001) } }, tooLong);
++    assert.equal(tooLong.statusCode, 413);
++    assert.equal(tooLong.body.errors.code, "AI_MESSAGE_TOO_LONG");
++    assert.equal(fetchCalled, false);
++  } finally {
++    global.fetch = oldFetch;
++  }
++});
++
+ test("Gemini upstream errors are classified without returning provider details", () => {
+-  assert.equal(mapGeminiError(401).code, "AI_CONFIGURATION_ERROR");
++  assert.equal(mapGeminiError(400, { message: "malformed request" }).code, "AI_INVALID_REQUEST");
++  assert.equal(mapGeminiError(401).code, "AI_AUTHENTICATION_ERROR");
++  assert.equal(mapGeminiError(403).code, "AI_PERMISSION_ERROR");
+   assert.equal(mapGeminiError(404).code, "AI_MODEL_UNAVAILABLE");
+   assert.equal(mapGeminiError(429).code, "AI_RATE_LIMITED");
++  assert.equal(mapGeminiError(429, { status: "RESOURCE_EXHAUSTED", message: "Daily quota exceeded" }).code, "AI_QUOTA_EXCEEDED");
+   assert.doesNotMatch(mapGeminiError(401).message, /API key|Google|Gemini/);
+ });
++
++test("provider authentication errors prove the request reached Gemini and stay sanitized", async () => {
++  const oldFetch = global.fetch;
++  const oldKey = env.GEMINI_API_KEY;
++  const oldFind = Room.find;
++  let fetchCalled = false;
++  env.GEMINI_API_KEY = "test-only-key";
++  Room.find = () => ({ select() { return this; }, sort() { return this; }, limit() { return this; }, lean: async () => [] });
++  global.fetch = async () => {
++    fetchCalled = true;
++    return { ok: false, status: 401, json: async () => ({ error: { message: "test-only provider detail" } }) };
++  };
++  try {
++    const res = makeResponse();
++    await chatWithGemini({ body: { message: "Xin chào" } }, res);
++    assert.equal(fetchCalled, true);
++    assert.equal(res.statusCode, 503);
++    assert.equal(res.body.errors.code, "AI_AUTHENTICATION_ERROR");
++    assert.doesNotMatch(JSON.stringify(res.body), /test-only-key|test-only provider detail/);
++  } finally {
++    env.GEMINI_API_KEY = oldKey;
++    Room.find = oldFind;
++    global.fetch = oldFetch;
++  }
++});

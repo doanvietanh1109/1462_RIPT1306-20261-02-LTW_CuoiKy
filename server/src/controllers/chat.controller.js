@@ -2,10 +2,10 @@ const { env } = require("../config/env");
 const { Room } = require("../models/room.model");
 const { normalizeRoomCategory } = require("../utils/roomCategory");
 const { sendError, sendSuccess } = require("../utils/response");
+const { generateGeminiReply, mapGeminiError, UNAVAILABLE_MESSAGE } = require("../services/gemini.service.cjs");
 
-const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const MAX_CONTEXT_ROOMS = 100;
-const UNAVAILABLE_MESSAGE = "Xin lỗi, trợ lý AI hiện tạm thời không khả dụng. Vui lòng thử lại sau.";
+const MAX_MESSAGE_LENGTH = 2000;
 
 const getPublicRooms = async () => Room.find({ status: "available" })
   .select("title category price district area amenities status")
@@ -35,17 +35,13 @@ const buildSystemPrompt = (rooms = []) => {
   ].join(" ");
 };
 
-const mapGeminiError = (status) => {
-  if (status === 429) return { statusCode: 503, code: "AI_RATE_LIMITED", message: "Trợ lý AI đang bận. Vui lòng thử lại sau ít phút." };
-  if (status === 404) return { statusCode: 503, code: "AI_MODEL_UNAVAILABLE", message: UNAVAILABLE_MESSAGE };
-  if (status === 400 || status === 401 || status === 403) return { statusCode: 503, code: "AI_CONFIGURATION_ERROR", message: UNAVAILABLE_MESSAGE };
-  return { statusCode: 502, code: "AI_UPSTREAM_ERROR", message: UNAVAILABLE_MESSAGE };
-};
-
 const chatWithGemini = async (req, res) => {
   const { message } = req.body || {};
   if (!message || typeof message !== "string" || !message.trim()) {
     return sendError(res, "Message is required", null, 400);
+  }
+  if (message.trim().length > MAX_MESSAGE_LENGTH) {
+    return sendError(res, "Tin nhắn quá dài. Vui lòng giới hạn trong 2000 ký tự.", { code: "AI_MESSAGE_TOO_LONG" }, 413);
   }
 
   if (!env.GEMINI_API_KEY) {
@@ -61,48 +57,17 @@ const chatWithGemini = async (req, res) => {
     }
 
     const model = env.GEMINI_MODEL || "gemini-2.5-flash";
-    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`;
-    const geminiResponse = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": env.GEMINI_API_KEY,
-      },
-      signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: buildSystemPrompt(rooms) }],
-        },
-        contents: [{ role: "user", parts: [{ text: message.trim() }] }],
-      }),
+    const reply = await generateGeminiReply({
+      message,
+      apiKey: env.GEMINI_API_KEY,
+      model,
+      systemPrompt: buildSystemPrompt(rooms),
+      timeoutMs: 18000,
     });
-
-    if (!geminiResponse.ok) {
-      const mapped = mapGeminiError(geminiResponse.status);
-      console.error("Gemini request failed:", { status: geminiResponse.status, code: mapped.code });
-      return sendError(res, mapped.message, { code: mapped.code }, mapped.statusCode);
-    }
-
-    const payload = await geminiResponse.json().catch(() => ({}));
-    const parts = payload?.candidates?.[0]?.content?.parts;
-    const reply = Array.isArray(parts)
-      ? parts.map((part) => part?.text || "").join("").trim()
-      : "";
-    if (!reply) {
-      console.error("Gemini returned an empty response");
-      return sendError(res, UNAVAILABLE_MESSAGE, { code: "AI_EMPTY_RESPONSE" }, 502);
-    }
-
     return sendSuccess(res, "Chat response generated", { reply, model });
   } catch (error) {
-    const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
-    console.error("Gemini request failed:", timedOut ? "timeout" : (error?.name || "NetworkError"));
-    return sendError(
-      res,
-      timedOut ? "Trợ lý AI phản hồi chậm. Vui lòng thử lại sau." : UNAVAILABLE_MESSAGE,
-      { code: timedOut ? "AI_TIMEOUT" : "AI_NETWORK_ERROR" },
-      503,
-    );
+    console.error("Gemini request failed:", { code: error?.code || "AI_ERROR", name: error?.name || "Error" });
+    return sendError(res, error?.message || UNAVAILABLE_MESSAGE, { code: error?.code || "AI_ERROR" }, error?.statusCode || 502);
   }
 };
 

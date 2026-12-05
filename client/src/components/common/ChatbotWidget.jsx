@@ -14,6 +14,7 @@ export const ChatbotWidget = () => {
   const [messages, setMessages] = useState([INITIAL_BOT_MESSAGE]);
   const [sending, setSending] = useState(false);
   const contentRef = useRef(null);
+  const sendingRef = useRef(false);
 
   useEffect(() => {
     const handleToggleEvent = () => {
@@ -39,7 +40,7 @@ export const ChatbotWidget = () => {
 
   const handleSendMessage = async () => {
     const trimmed = input.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || sendingRef.current) return;
 
     const userMsg = {
       id: `user-${Date.now()}`,
@@ -49,12 +50,13 @@ export const ChatbotWidget = () => {
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
+    sendingRef.current = true;
     setSending(true);
 
     try {
       const response = await apiRequest("/chat/gemini", {
         method: "POST",
-        body: JSON.stringify({ message: trimmed }),
+        body: { message: trimmed },
       });
       const reply =
         response?.data?.reply ||
@@ -68,11 +70,15 @@ export const ChatbotWidget = () => {
         },
       ]);
     } catch (error) {
-      const fallbackMessage = "Xin lỗi, trợ lý AI hiện tạm thời không khả dụng. Vui lòng thử lại sau.";
-      const friendlyMessage = [
-        "Trợ lý AI đang bận. Vui lòng thử lại sau ít phút.",
-        "Trợ lý AI phản hồi chậm. Vui lòng thử lại sau.",
-      ].includes(error?.message) ? error.message : fallbackMessage;
+      const friendlyMessages = {
+        AI_RATE_LIMITED: "Hệ thống đang quá tải, vui lòng thử lại sau.",
+        AI_TIMEOUT: "Trợ lý AI phản hồi chậm. Vui lòng thử lại sau.",
+        AI_NETWORK_ERROR: "Không thể kết nối tới máy chủ. Vui lòng thử lại sau.",
+        AI_MESSAGE_TOO_LONG: "Tin nhắn quá dài. Vui lòng rút gọn rồi thử lại.",
+      };
+      const errorCode = error?.details?.code || error?.code;
+      const friendlyMessage = friendlyMessages[errorCode]
+        || "Xin lỗi, trợ lý AI hiện tạm thời không khả dụng. Vui lòng thử lại sau.";
       setMessages((prev) => [
         ...prev,
         {
@@ -82,6 +88,7 @@ export const ChatbotWidget = () => {
         },
       ]);
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
