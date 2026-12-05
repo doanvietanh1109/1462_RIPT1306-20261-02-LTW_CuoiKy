@@ -1,16 +1,65 @@
 import React, { useState, useEffect } from "react";
 import { apiRequest, formatVND } from "../../api/apiClient";
 
+interface ContractRoom {
+  _id?: string;
+  roomNumber?: string;
+  title?: string;
+  status?: string;
+  price?: number;
+  electricityPrice?: number;
+  waterPrice?: number;
+  serviceFee?: number;
+  currentElectricity?: number;
+  currentWater?: number;
+}
+
+interface ContractFormValues {
+  roomId: string;
+  tenantName: string;
+  tenantEmail: string;
+  tenantPhone: string;
+  identityCard: string;
+  startDate: string;
+  endDate: string;
+  rentPrice: number | string;
+  deposit: number | string;
+  electricityPrice: number | string;
+  waterPrice: number | string;
+  serviceFee: number | string;
+  initialElectricity: number | string;
+  initialWater: number | string;
+  notes: string;
+}
+
+export interface ContractFormSubmission extends Omit<ContractFormValues, "rentPrice" | "deposit" | "electricityPrice" | "waterPrice" | "serviceFee" | "initialElectricity" | "initialWater"> {
+  rentPrice: number;
+  deposit: number;
+  electricityPrice: number;
+  waterPrice: number;
+  serviceFee: number;
+  initialElectricity: number;
+  initialWater: number;
+}
+
+interface ContractModalProps {
+  show: boolean;
+  onClose: () => void;
+  onSave: (contract: ContractFormSubmission) => Promise<unknown>;
+  rooms?: ContractRoom[];
+  preselectedRoom?: ContractRoom | null;
+}
+
 export const ContractModal = ({
   show,
   onClose,
   onSave,
   rooms = [],
   preselectedRoom = null,
-}) => {
+}: ContractModalProps) => {
   const today = new Date().toISOString().slice(0, 10);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<ContractFormValues>({
     roomId: "",
     tenantName: "",
     tenantEmail: "",
@@ -28,7 +77,7 @@ export const ContractModal = ({
     notes: "",
   });
 
-  const [errors, setErrors] = useState({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
   const [searchingUser, setSearchingUser] = useState(false);
@@ -56,7 +105,7 @@ export const ContractModal = ({
 
   if (!show) return null;
 
-  const handleRoomSelect = (roomId) => {
+  const handleRoomSelect = (roomId: string) => {
     const room = rooms.find((r) => r._id === roomId);
     setForm((prev) => ({
       ...prev,
@@ -93,7 +142,7 @@ export const ContractModal = ({
   };
 
   const validate = () => {
-    const errs = {};
+    const errs: Partial<Record<keyof ContractFormValues, string>> = {};
     if (!form.roomId) errs.roomId = "Vui lòng chọn phòng";
     if (!form.tenantName.trim()) errs.tenantName = "Họ tên người thuê là bắt buộc";
     if (!form.tenantEmail.trim()) {
@@ -111,14 +160,14 @@ export const ContractModal = ({
     return Object.keys(errs).length === 0;
   };
 
-  const handleChange = (e) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
     setServerError("");
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!validate()) return;
     setSaving(true);

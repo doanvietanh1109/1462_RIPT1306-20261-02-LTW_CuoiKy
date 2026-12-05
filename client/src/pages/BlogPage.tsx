@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BrandLogo } from "../components/common/BrandLogo";
 import { blogCategories, blogPosts, filterBlogPosts, getBlogReadingMinutes, getValidBlogDate } from "../data/blogPosts";
+import type { BlogPost } from "../data/blogPosts";
 import "../styles/public-pages.css";
 
-const formatPublishedDate = (value) => new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(`${value}T00:00:00`));
+const formatPublishedDate = (value: string) => new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(`${value}T00:00:00`));
 
 export const BlogPage = () => {
   const [searchText, setSearchText] = useState("");
@@ -30,17 +31,17 @@ export const BlogPage = () => {
 
   const featuredPost = visiblePosts[0];
   const listedPosts = visiblePosts.slice(1, visibleCount);
-  const changeCategory = (slug) => {
+  const changeCategory = (slug: string) => {
     setSelectedCategory(slug);
     setSearchParams(slug === "all" ? {} : { category: slug });
     setVisibleCount(7);
   };
 
-  const postLink = (post) => `/blog/${post.slug}`;
-  const articleMeta = (post) => (
+  const postLink = (post: BlogPost) => `/blog/${post.slug}`;
+  const articleMeta = (post: BlogPost) => (
     <span className="blog-reading-meta"><i className="bi bi-clock" aria-hidden="true"/> {getBlogReadingMinutes(post)} phút đọc</span>
   );
-  const publishedDateMeta = (post) => getValidBlogDate(post.publishedAt) ? <time dateTime={post.publishedAt}><i className="bi bi-calendar3" aria-hidden="true"/> {formatPublishedDate(post.publishedAt)}</time> : null;
+  const publishedDateMeta = (post: BlogPost) => getValidBlogDate(post.publishedAt) ? <time dateTime={post.publishedAt}><i className="bi bi-calendar3" aria-hidden="true"/> {formatPublishedDate(post.publishedAt)}</time> : null;
 
   return (
     <main className="public-info-page blog-page">
@@ -84,7 +85,7 @@ export const BlogPage = () => {
             <section className="blog-main-column" aria-label="Danh sách bài viết">
               <article className="blog-featured-card">
                 <Link to={postLink(featuredPost)} className="blog-featured-image" aria-label={`Đọc ${featuredPost.title}`}>
-                  <img src={featuredPost.image} alt={featuredPost.imageAlt} width="900" height="540" fetchpriority="high"/>
+                  <img src={featuredPost.image} alt={featuredPost.imageAlt} width="900" height="540" fetchPriority="high"/>
                   <span className="blog-featured-label"><i className="bi bi-stars" aria-hidden="true"/> Bài viết nổi bật</span>
                 </Link>
                 <div className="blog-featured-copy">

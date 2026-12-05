@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
+import { withStableKeys } from "../utils/stableReactKeys";
 import { BrandLogo } from "../components/common/BrandLogo";
 import { blogPosts, getBlogPostBySlug, getBlogReadingMinutes, getValidBlogDate } from "../data/blogPosts";
 import { slugifyBlogHeading } from "../utils/blogArticle";
@@ -73,13 +74,13 @@ export const BlogArticlePage = () => {
             {post.sections.map((section, index) => (
               <section key={section.heading}>
                 <h2 id={headings[index].id}>{section.heading}</h2>
-                {section.paragraphs.map((paragraph, paragraphIndex) => <p key={`${section.heading}-${paragraphIndex}`}>{paragraph}</p>)}
-                {section.subsections?.map((subsection) => <div key={subsection.heading}><h3>{subsection.heading}</h3>{subsection.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</div>)}
-                {section.bullets && <ul>{section.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul>}
+                {withStableKeys(section.paragraphs, (paragraph) => paragraph).map(({ item: paragraph, key }) => <p key={key}>{paragraph}</p>)}
+                {section.subsections?.map((subsection) => <div key={subsection.heading}><h3>{subsection.heading}</h3>{withStableKeys(subsection.paragraphs, (paragraph) => paragraph).map(({ item: paragraph, key }) => <p key={key}>{paragraph}</p>)}</div>)}
+                {section.bullets && <ul>{withStableKeys(section.bullets, (bullet) => bullet).map(({ item: bullet, key }) => <li key={key}>{bullet}</li>)}</ul>}
                 {section.callout && <aside className="blog-article-callout"><strong>{section.callout.title}</strong><p>{section.callout.text}</p></aside>}
               </section>
             ))}
-            {post.checklist?.length > 0 && <aside className="blog-article-checklist"><h2 id={headings[post.sections.length]?.id}>Checklist áp dụng</h2><ul>{post.checklist.map((item) => <li key={item}>{item}</li>)}</ul></aside>}
+            {post.checklist?.length > 0 && <aside className="blog-article-checklist"><h2 id={headings[post.sections.length]?.id}>Checklist áp dụng</h2><ul>{withStableKeys(post.checklist, (item) => item).map(({ item, key }) => <li key={key}>{item}</li>)}</ul></aside>}
             <aside className="blog-article-conclusion"><strong>Kết luận</strong><p>{post.conclusion}</p></aside>
             {post.showRoomCta && <aside className="blog-article-cta"><div><span>RIPT RENTAL</span><h2 id={headings[post.sections.length + (post.checklist?.length ? 1 : 0)]?.id}>Bạn đang tìm phòng trọ phù hợp?</h2><p>Khám phá danh sách phòng và tiếp tục so sánh các lựa chọn theo nhu cầu của bạn.</p></div><Link to="/search" className="btn btn-primary">Tìm phòng trọ <i className="bi bi-arrow-right" aria-hidden="true"/></Link></aside>}
           </div>

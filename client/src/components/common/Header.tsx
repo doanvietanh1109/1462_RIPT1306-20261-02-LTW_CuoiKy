@@ -4,15 +4,25 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { BrandLogo } from "./BrandLogo";
 
-export const Header = ({ onToggleChat }) => {
+interface HeaderProps {
+  onToggleChat?: () => void;
+}
+type UserRole = "admin" | "landlord" | "user" | "guest";
+interface HeaderUser {
+  role?: UserRole;
+  email?: string;
+  name?: string;
+}
+
+export const Header = ({ onToggleChat }: HeaderProps) => {
   const { user, isAuthenticated, openAuthModal, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
-  const dropdownRef = useRef(null);
-  const menuButtonRef = useRef(null);
-  const navigationRef = useRef(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const navigationRef = useRef<HTMLUListElement | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -25,14 +35,14 @@ export const Header = ({ onToggleChat }) => {
     if (!mobileMenuOpen) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    navigationRef.current?.querySelector(".nav-link")?.focus();
-    const handleKeyDown = (event) => {
+    navigationRef.current?.querySelector<HTMLElement>(".nav-link")?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMobileMenuOpen(false);
         menuButtonRef.current?.focus();
       } else if (event.key === "Tab") {
         const focusable = Array.from(
-          navigationRef.current?.querySelectorAll('a[href], button:not([disabled])') || []
+          navigationRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') || []
         ).filter((element) => element.getClientRects().length > 0);
         if (!focusable.length) return;
         const first = focusable[0];
@@ -55,8 +65,8 @@ export const Header = ({ onToggleChat }) => {
 
   // Đóng dropdown khi click ra ngoài (useEffect có cleanup listener - Tiêu chí 4)
   useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !(e.target instanceof Node && dropdownRef.current.contains(e.target))) {
         setDropdownOpen(false);
       }
     };
@@ -64,7 +74,7 @@ export const Header = ({ onToggleChat }) => {
     return () => document.removeEventListener("click", handleClickOutside);
   }, []);
 
-  const getUserRole = (u) => {
+  const getUserRole = (u: HeaderUser | null | undefined): UserRole => {
     if (!u) return "guest";
     if (u.role) return u.role;
     if (u.email === "Vu69@gmail.com") return "admin";
@@ -75,10 +85,11 @@ export const Header = ({ onToggleChat }) => {
   const role = getUserRole(user);
   const name = user?.name || "Người dùng";
   const letter = name.trim().charAt(0).toUpperCase() || "A";
-  const roleLabels = {
+  const roleLabels: Record<UserRole, string> = {
     admin: "Quản trị viên",
     landlord: "Chủ trọ",
     user: "Người thuê",
+    guest: "Người dùng",
   };
 
   const handleLogout = () => {
@@ -89,7 +100,7 @@ export const Header = ({ onToggleChat }) => {
     }
   };
 
-  const handleToggleChat = (e) => {
+  const handleToggleChat = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     setMobileMenuOpen(false);
     if (typeof onToggleChat === "function") {

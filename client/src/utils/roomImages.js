@@ -1,4 +1,4 @@
-import { DEMO_ROOM_IMAGE_BY_ID, DEMO_ROOM_IMAGES_BY_ID } from "../data/demoRoomImageMap.js";
+import { DEMO_ROOM_IMAGE_BY_ID, DEMO_ROOM_IMAGES_BY_ID } from "../data/demoRoomImageMap.ts";
 
 export const DEFAULT_ROOM_IMAGE = "/images/room1.jpg";
 

@@ -6,7 +6,7 @@ import {
   validateGuestContactForm,
 } from "../src/utils/guestContact.js";
 
-const pageUrl = new URL("../src/pages/RoomDetailPage.jsx", import.meta.url);
+const pageUrl = new URL("../src/pages/RoomDetailPage.tsx", import.meta.url);
 const formUrl = new URL("../src/components/rooms/GuestContactForm.jsx", import.meta.url);
 const stylesUrl = new URL("../public/css/detail.css", import.meta.url);
 

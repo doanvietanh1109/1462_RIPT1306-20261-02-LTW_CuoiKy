@@ -24,13 +24,28 @@ export interface Room {
   amenities?: string[];
   area?: number;
   roomNumber?: string;
-  blockId?: string | null;
+  blockId?: string | null | { _id?: string; name?: string };
   electricityPrice?: number;
   waterPrice?: number;
   serviceFee?: number;
   status?: RoomStatus;
   createdAt?: string;
   updatedAt?: string;
+  desc?: string;
+  img?: string;
+  bedrooms?: number;
+  bathrooms?: number;
+  daysPosted?: number;
+  isRented?: boolean;
+  isAvailable?: boolean;
+  currentElectricity?: number;
+  currentWater?: number;
+  currentTenant?: { name?: string; phone?: string; startDate?: string };
+  tenant?: { name?: string; phone?: string; startDate?: string };
+  blockName?: string;
+  ownerName?: string;
+  ownerPhone?: string;
+  type?: string;
 }
 
 export interface Pagination {

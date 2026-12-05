@@ -3,19 +3,64 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { apiRequest, formatVND } from "../api/apiClient";
 
+interface AdminDashboardStats {
+  overview?: {
+    totalRevenue?: number;
+    totalRooms?: number;
+    rentedRooms?: number;
+    [metric: string]: number | undefined;
+  };
+  roomStatus?: Record<string, number>;
+  totalRooms?: number;
+  activeRentals?: number;
+}
+
+interface AdminRow {
+  _id: string;
+  id?: string;
+  code?: string;
+  name?: string;
+  email?: string;
+  role?: string;
+  totalPrice?: number;
+  price?: number;
+  pricePaid?: number;
+  createdAt?: string;
+  date?: string;
+  user?: string | { name?: string };
+  userName?: string;
+  userEmail?: string;
+  room?: string | { title?: string; roomNumber?: string };
+  roomName?: string;
+  title?: string;
+  district?: string;
+  owner?: string | { name?: string };
+  ownerName?: string;
+  currentTenant?: { name?: string; startDate?: string; idCard?: string; phone?: string; email?: string };
+  rating?: number;
+  comment?: string;
+  isLocked?: boolean;
+  active?: boolean;
+  expiryDate?: string;
+  usageLimit?: number;
+  value?: number;
+  userId?: string;
+  roomId?: string;
+}
+
 export const AdminDashboardPage = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const sidebarRef = useRef(null);
-  const toggleRef = useRef(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
 
-  const [orders, setOrders] = useState([]);
-  const [coupons, setCoupons] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [tenants, setTenants] = useState([]);
-  const [reviews, setReviews] = useState([]);
-  const [stats, setStats] = useState({});
+  const [orders, setOrders] = useState<AdminRow[]>([]);
+  const [coupons, setCoupons] = useState<AdminRow[]>([]);
+  const [users, setUsers] = useState<AdminRow[]>([]);
+  const [tenants, setTenants] = useState<AdminRow[]>([]);
+  const [reviews, setReviews] = useState<AdminRow[]>([]);
+  const [stats, setStats] = useState<AdminDashboardStats>({});
   const [userFilterRole, setUserFilterRole] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -29,12 +74,12 @@ export const AdminDashboardPage = () => {
     try {
       const [orderRes, couponRes, dashRes, userRes, tenantRes, reviewRes] =
         await Promise.all([
-          apiRequest("/orders").catch(() => ({ data: { orders: [] } })),
-          apiRequest("/coupons").catch(() => ({ data: { coupons: [] } })),
+          apiRequest("/orders").catch(() => ({ data: { orders: [] as AdminRow[] } })),
+          apiRequest("/coupons").catch(() => ({ data: { coupons: [] as AdminRow[] } })),
           apiRequest("/admin/dashboard").catch(() => ({ data: {} })),
-          apiRequest("/admin/users").catch(() => ({ data: { users: [] } })),
-          apiRequest("/admin/tenants").catch(() => ({ data: { tenants: [] } })),
-          apiRequest("/admin/reviews").catch(() => ({ data: { reviews: [] } })),
+          apiRequest("/admin/users").catch(() => ({ data: { users: [] as AdminRow[] } })),
+          apiRequest("/admin/tenants").catch(() => ({ data: { tenants: [] as AdminRow[] } })),
+          apiRequest("/admin/reviews").catch(() => ({ data: { reviews: [] as AdminRow[] } })),
         ]);
 
       setOrders(orderRes?.data?.orders || []);
@@ -56,13 +101,13 @@ export const AdminDashboardPage = () => {
     if (!sidebarOpen) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    sidebarRef.current?.querySelector(".ad-nav a")?.focus();
-    const handleKeyDown = (event) => {
+    sidebarRef.current?.querySelector<HTMLElement>(".ad-nav a")?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSidebarOpen(false);
         toggleRef.current?.focus();
       } else if (event.key === "Tab") {
-        const items = Array.from(sidebarRef.current?.querySelectorAll('a[href], button:not([disabled])') || [])
+        const items = Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') || [])
           .filter((element) => element.getClientRects().length > 0);
         if (!items.length) return;
         if (event.shiftKey && document.activeElement === items[0]) {
@@ -94,7 +139,7 @@ export const AdminDashboardPage = () => {
       return;
     }
 
-    const payload = { code, value: val };
+    const payload: Record<string, string | number> = { code, value: val };
     if (couponLimit) payload.usageLimit = parseInt(couponLimit, 10);
     if (couponExpiry) payload.expiryDate = couponExpiry;
 
@@ -113,7 +158,7 @@ export const AdminDashboardPage = () => {
     }
   };
 
-  const handleToggleCoupon = async (c) => {
+  const handleToggleCoupon = async (c: AdminRow) => {
     const id = c._id || c.id;
     if (!id) return;
     try {
@@ -124,7 +169,7 @@ export const AdminDashboardPage = () => {
     }
   };
 
-  const handleDeleteCoupon = async (c) => {
+  const handleDeleteCoupon = async (c: AdminRow) => {
     const id = c._id || c.id;
     if (!id) return;
     if (!window.confirm(`Xóa mã "${c.code}"?`)) return;
@@ -146,7 +191,7 @@ export const AdminDashboardPage = () => {
     }
   };
 
-  const handleToggleLockUser = async (u) => {
+  const handleToggleLockUser = async (u: AdminRow) => {
     try {
       await apiRequest(`/admin/users/${u._id}/lock`, { method: "PATCH" });
       loadAdminData();
@@ -155,7 +200,7 @@ export const AdminDashboardPage = () => {
     }
   };
 
-  const handleDeleteUser = async (u) => {
+  const handleDeleteUser = async (u: AdminRow) => {
     if (!window.confirm(`Xóa tài khoản "${u.name}"?`)) return;
     try {
       await apiRequest(`/admin/users/${u._id}`, { method: "DELETE" });
@@ -165,7 +210,7 @@ export const AdminDashboardPage = () => {
     }
   };
 
-  const handleDeleteReview = async (r) => {
+  const handleDeleteReview = async (r: AdminRow) => {
     if (!window.confirm("Gỡ đánh giá này khỏi hệ thống?")) return;
     try {
       await apiRequest(`/admin/reviews/${r._id}`, { method: "DELETE" });
@@ -219,7 +264,7 @@ export const AdminDashboardPage = () => {
 
           <div className="ad-nav-label">Menu</div>
           <nav id="admin-navigation" className="ad-nav" onClickCapture={(event) => {
-            if (event.target.closest("a[href]")) {
+            if ((event.target as HTMLElement).closest("a[href]")) {
               setSidebarOpen(false);
               toggleRef.current?.focus();
             }
@@ -502,23 +547,23 @@ export const AdminDashboardPage = () => {
                   <tbody id="order-table-body">
                     {orders.length === 0 ? (
                       <tr>
-                        <td colSpan="5" className="ad-empty">
+                        <td colSpan={5} className="ad-empty">
                           Chưa có đơn đặt phòng nào.
                         </td>
                       </tr>
                     ) : (
-                      orders.map((order, idx) => {
+                      orders.map((order) => {
                         const date = order.createdAt
                           ? new Date(order.createdAt).toLocaleString("vi-VN")
                           : order.date || "N/A";
                         const userName =
-                          order.user?.name || order.userName || "Khách thuê";
+                          (typeof order.user === "object" ? order.user?.name : undefined) || order.userName || "Khách thuê";
                         const roomName =
-                          order.room?.title || order.roomName || "Phòng trọ";
+                          (typeof order.room === "object" ? order.room?.title : undefined) || order.roomName || "Phòng trọ";
                         const pricePaid =
                           order.totalPrice ?? order.pricePaid ?? 0;
                         return (
-                          <tr key={order._id || idx}>
+                          <tr key={order._id}>
                             <td>{date}</td>
                             <td>
                               <strong>{userName}</strong>
@@ -578,7 +623,7 @@ export const AdminDashboardPage = () => {
                   <tbody id="user-table-body">
                     {filteredUsers.length === 0 ? (
                       <tr>
-                        <td colSpan="6" className="ad-empty">
+                        <td colSpan={6} className="ad-empty">
                           Chưa có tài khoản nào.
                         </td>
                       </tr>
@@ -687,18 +732,18 @@ export const AdminDashboardPage = () => {
                   <tbody id="tenant-table-body">
                     {tenants.length === 0 ? (
                       <tr>
-                        <td colSpan="6" className="ad-empty">
+                        <td colSpan={6} className="ad-empty">
                           Hiện chưa có phòng nào đang được thuê.
                         </td>
                       </tr>
                     ) : (
-                      tenants.map((room, idx) => {
+                      tenants.map((room) => {
                         const t = room.currentTenant || {};
                         const start = t.startDate
                           ? new Date(t.startDate).toLocaleDateString("vi-VN")
                           : "—";
                         return (
-                          <tr key={room._id || idx}>
+                          <tr key={room._id}>
                             <td>
                               <strong>{t.name || "—"}</strong>
                               <br />
@@ -721,7 +766,7 @@ export const AdminDashboardPage = () => {
                               </small>
                             </td>
                             <td>
-                              {room.owner?.name || room.ownerName || "—"}
+                              {(typeof room.owner === "object" ? room.owner?.name : undefined) || room.ownerName || "—"}
                             </td>
                             <td className="ad-price">
                               {formatVND(room.price)}
@@ -765,23 +810,23 @@ export const AdminDashboardPage = () => {
                   <tbody id="review-table-body">
                     {reviews.length === 0 ? (
                       <tr>
-                        <td colSpan="5" className="ad-empty">
+                        <td colSpan={5} className="ad-empty">
                           Chưa có đánh giá nào.
                         </td>
                       </tr>
                     ) : (
-                      reviews.map((r, idx) => (
-                        <tr key={r._id || idx}>
+                      reviews.map((r) => (
+                        <tr key={r._id}>
                           <td>
                             <strong>
-                              {r.userName || r.user?.name || "Ẩn danh"}
+                              {r.userName || (typeof r.user === "object" ? r.user?.name : undefined) || "Ẩn danh"}
                             </strong>
                             <br />
                             <small className="ad-muted">
                               {r.userEmail || ""}
                             </small>
                           </td>
-                          <td>{r.room?.title || "—"}</td>
+                          <td>{typeof r.room === "object" ? r.room?.title || "—" : "—"}</td>
                           <td>
                             <span style={{ color: "#f59e0b" }}>
                               {"★".repeat(Number(r.rating) || 5)}
@@ -870,7 +915,7 @@ export const AdminDashboardPage = () => {
                   <tbody id="coupon-list">
                     {coupons.length === 0 ? (
                       <tr>
-                        <td colSpan="6" className="ad-empty">
+                        <td colSpan={6} className="ad-empty">
                           Chưa có mã giảm giá nào.
                         </td>
                       </tr>

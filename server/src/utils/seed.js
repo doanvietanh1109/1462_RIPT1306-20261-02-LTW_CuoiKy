@@ -16,13 +16,25 @@ const { RentalHistory } = require("../models/rentalHistory.model");
 
 const seedData = async () => {
   try {
+    const demoPasswords = {
+      admin: process.env.SEED_ADMIN_PASSWORD,
+      landlord: process.env.SEED_LANDLORD_PASSWORD,
+      tenant: process.env.SEED_TENANT_PASSWORD,
+    };
+    const missingPasswords = Object.entries(demoPasswords)
+      .filter(([, password]) => !password || password.startsWith("replace_with_"))
+      .map(([role]) => `SEED_${role.toUpperCase()}_PASSWORD`);
+    if (missingPasswords.length > 0) {
+      throw new Error(`Configure unique seed passwords in server/.env before running seed: ${missingPasswords.join(", ")}`);
+    }
+
     console.log("Connecting to database...");
     await connectDatabase();
 
     console.log("Ensuring demo users...");
-    const adminPassword = await bcrypt.hash("admin123", 10);
-    const landlordPassword = await bcrypt.hash("landlord123", 10);
-    const userPassword = await bcrypt.hash("user123", 10);
+    const adminPassword = await bcrypt.hash(demoPasswords.admin, 10);
+    const landlordPassword = await bcrypt.hash(demoPasswords.landlord, 10);
+    const userPassword = await bcrypt.hash(demoPasswords.tenant, 10);
 
     const admin = await User.findOneAndUpdate(
       { email: "Vu69@gmail.com" },

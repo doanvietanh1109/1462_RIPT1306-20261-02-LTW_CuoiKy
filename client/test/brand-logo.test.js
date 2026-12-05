@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const component = new URL("../src/components/common/BrandLogo.jsx", import.meta.url);
-const header = new URL("../src/components/common/Header.jsx", import.meta.url);
+const header = new URL("../src/components/common/Header.tsx", import.meta.url);
 const footer = new URL("../src/components/common/Footer.jsx", import.meta.url);
-const blogPage = new URL("../src/pages/BlogPage.jsx", import.meta.url);
+const blogPage = new URL("../src/pages/BlogPage.tsx", import.meta.url);
 const blogArticlePage = new URL("../src/pages/BlogArticlePage.jsx", import.meta.url);
 const styles = new URL("../public/css/layout.css", import.meta.url);
 

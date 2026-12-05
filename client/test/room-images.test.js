@@ -4,8 +4,8 @@ import { access } from "node:fs/promises";
 import { readFile } from "node:fs/promises";
 import {
   DEMO_ROOM_IMAGES,
-} from "../src/data/demoRoomImages.js";
-import { DEMO_ROOM_IMAGE_BY_ID, DEMO_ROOM_IMAGES_BY_ID } from "../src/data/demoRoomImageMap.js";
+} from "../src/data/demoRoomImages.ts";
+import { DEMO_ROOM_IMAGE_BY_ID, DEMO_ROOM_IMAGES_BY_ID } from "../src/data/demoRoomImageMap.ts";
 import {
   DEFAULT_ROOM_IMAGE,
   getDemoRoomImage,
@@ -128,10 +128,10 @@ test("broken room image falls back once to its mapped image or shared fallback",
 test("room image UI is shared by public, detail, landlord dashboard, and tenant screens", async () => {
   const files = [
     "../src/components/rooms/RoomCard.jsx",
-    "../src/pages/RoomDetailPage.jsx",
-    "../src/pages/ComparePage.jsx",
-    "../src/pages/TenantPortalPage.jsx",
-    "../src/pages/landlord/LandlordDashboardPage.jsx",
+    "../src/pages/RoomDetailPage.tsx",
+    "../src/pages/ComparePage.tsx",
+    "../src/pages/TenantPortalPage.tsx",
+    "../src/pages/landlord/LandlordDashboardPage.tsx",
   ];
   const source = await Promise.all(
     files.map((file) => readFile(new URL(file, import.meta.url), "utf8")),
@@ -139,7 +139,7 @@ test("room image UI is shared by public, detail, landlord dashboard, and tenant 
   for (const content of source) assert.match(content, /RoomImage/);
 
   const [home, search, bookmarks] = await Promise.all(
-    ["GuestHomePage.jsx", "SearchPage.jsx", "BookmarksPage.jsx"].map((file) =>
+    ["GuestHomePage.tsx", "SearchPage.tsx", "BookmarksPage.jsx"].map((file) =>
       readFile(new URL(`../src/pages/${file}`, import.meta.url), "utf8"),
     ),
   );

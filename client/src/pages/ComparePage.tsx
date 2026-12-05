@@ -4,25 +4,28 @@ import { Link } from "react-router-dom";
 import { fetchRoomsThunk } from "../store/slices/roomSlice";
 import { RoomImage } from "../components/rooms/RoomImage";
 import { getRoomCoverImage } from "../utils/roomImages";
+import type { AppDispatch, RootState } from "../store";
+import type { Room } from "../types/api";
+import { withStableKeys } from "../utils/stableReactKeys";
 
-const formatVND = (amount) =>
+const formatVND = (amount: number | string | null | undefined) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
     Number(amount) || 0
   );
 
 export const ComparePage = () => {
-  const dispatch = useDispatch();
-  const { items: rooms } = useSelector((state) => state.rooms);
+  const dispatch = useDispatch<AppDispatch>();
+  const { items: rooms } = useSelector((state: RootState) => state.rooms);
 
-  const [selectedRooms, setSelectedRooms] = useState({ 1: null, 2: null });
-  const [activeSlot, setActiveSlot] = useState(null);
+  const [selectedRooms, setSelectedRooms] = useState<Record<1 | 2, Room | null>>({ 1: null, 2: null });
+  const [activeSlot, setActiveSlot] = useState<1 | 2 | null>(null);
   const [modalSearch, setModalSearch] = useState("");
 
   useEffect(() => {
     dispatch(fetchRoomsThunk({ page: 1, limit: 50 }));
   }, [dispatch]);
 
-  const openRoomSelector = (slot) => {
+  const openRoomSelector = (slot: 1 | 2) => {
     setActiveSlot(slot);
     setModalSearch("");
   };
@@ -32,13 +35,13 @@ export const ComparePage = () => {
     setModalSearch("");
   };
 
-  const selectRoom = (room) => {
+  const selectRoom = (room: Room) => {
     if (!activeSlot) return;
     setSelectedRooms((prev) => ({ ...prev, [activeSlot]: room }));
     closeRoomSelector();
   };
 
-  const removeRoom = (slot) => {
+  const removeRoom = (slot: 1 | 2) => {
     setSelectedRooms((prev) => ({ ...prev, [slot]: null }));
   };
 
@@ -52,7 +55,7 @@ export const ComparePage = () => {
     );
   }, [rooms, modalSearch]);
 
-  const renderSlot = (slot) => {
+  const renderSlot = (slot: 1 | 2) => {
     const room = selectedRooms[slot];
     const otherSlot = slot === 1 ? 2 : 1;
     const otherRoom = selectedRooms[otherSlot];
@@ -201,8 +204,8 @@ export const ComparePage = () => {
               </div>
               <div className="amenities-list">
                 {amenities.length > 0 ? (
-                  amenities.map((a, idx) => (
-                    <span key={idx} className="amenity-badge">
+                  withStableKeys<string>(amenities as string[], (a) => a).map(({ item: a, key }) => (
+                    <span key={key} className="amenity-badge">
                       <i className="bi bi-check2"></i> {a}
                     </span>
                   ))
@@ -251,7 +254,7 @@ export const ComparePage = () => {
         id="room-selector-modal"
         className={`modal-overlay ${activeSlot ? "show" : ""}`}
         onClick={(e) => {
-          if (e.target.id === "room-selector-modal") closeRoomSelector();
+          if ((e.target as HTMLElement).id === "room-selector-modal") closeRoomSelector();
         }}
       >
         <div className="modal-content-wrapper">

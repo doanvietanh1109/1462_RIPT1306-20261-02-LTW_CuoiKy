@@ -2,12 +2,23 @@ import React, { useEffect, useState, useMemo, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchRoomsThunk } from "../store/slices/roomSlice";
+import type { AppDispatch, RootState } from "../store";
+import type { Room } from "../types/api";
+import type { InvoiceRecord } from "../store/slices/invoiceSlice";
+import type { RepairRequestPayload } from "../components/tenant/RepairRequestForm";
+
+interface TenantNotification { _id: string; readAt?: string; type?: string; resourceType?: string; resourceId?: string; title?: string; createdAt?: string; message?: string }
+interface TenantApiResponse {
+  data?: { contract?: Record<string, unknown>; invoices?: InvoiceRecord[]; notifications?: TenantNotification[]; unreadCount?: number };
+  requests?: Array<Record<string, unknown>>;
+}
 import { apiRequest, formatVND, formatDateVN } from "../api/apiClient";
 import { useAuth } from "../contexts/AuthContext";
 import { StatusBadge } from "../components/common/StatusBadge";
 import { RepairRequestForm } from "../components/tenant/RepairRequestForm";
 import { RoomImage } from "../components/rooms/RoomImage";
 import { getRoomCoverImage } from "../utils/roomImages";
+import { withStableKeys } from "../utils/stableReactKeys";
 import { getInvoicePaymentLines, getPaymentResponseData } from "../utils/paymentPresentation";
 import {
   createContractFromBooking,
@@ -15,25 +26,25 @@ import {
 import "../styles/tenant.css";
 
 export const TenantPortalPage = () => {
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const { items: rooms } = useSelector((state) => state.rooms);
+  const { items: rooms } = useSelector((state: RootState) => state.rooms);
 
   const [activeTab, setActiveTab] = useState("contract");
   const [contract, setContract] = useState(null);
-  const [invoices, setInvoices] = useState([]);
+  const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
   const [repairs, setRepairs] = useState([]);
-  const [notifications, setNotifications] = useState([]);
+  const [notifications, setNotifications] = useState<TenantNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [notificationFilter, setNotificationFilter] = useState("all");
+  const [notificationFilter, setNotificationFilter] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
   const [toastMsg, setToastMsg] = useState("");
 
   // Invoice list filter state
-  const [invoiceFilter, setInvoiceFilter] = useState("all");
+  const [invoiceFilter, setInvoiceFilter] = useState<string>("all");
   const [payingInvoice, setPayingInvoice] = useState(null);
   const [paymentInstructions, setPaymentInstructions] = useState(null);
   const [paymentLoading, setPaymentLoading] = useState(false);
@@ -43,7 +54,7 @@ export const TenantPortalPage = () => {
   const paymentCloseButtonRef = useRef(null);
   const [qrFailed, setQrFailed] = useState(false);
 
-  const copyPaymentValue = async (value, label) => {
+  const copyPaymentValue = async (value: string | number, label: string) => {
     try {
       await navigator.clipboard.writeText(String(value));
       setToastMsg(`Đã sao chép ${label}.`);
@@ -52,7 +63,7 @@ export const TenantPortalPage = () => {
     }
   };
 
-  const openPayment = async (invoice) => {
+  const openPayment = async (invoice: InvoiceRecord) => {
     setPayingInvoice(invoice); setPaymentInstructions(null); setPaymentError(""); setQrFailed(false); setPaymentLoading(true);
     try {
       const response = await apiRequest(`/invoices/${invoice._id || invoice.id}/payment-instructions`);
@@ -75,10 +86,10 @@ export const TenantPortalPage = () => {
     setLoading(true);
     try {
       const [contractRes, invoicesRes, repairsRes, notificationsRes] = await Promise.all([
-        apiRequest("/contracts/my-active").then((data) => ({ data })).catch((error) => ({ error })),
-        apiRequest("/invoices").then((data) => ({ data })).catch((error) => ({ error })),
-        apiRequest("/repair-requests").then((data) => ({ data })).catch((error) => ({ error })),
-        apiRequest("/notifications?limit=50").then((data) => ({ data })).catch((error) => ({ error })),
+        apiRequest("/contracts/my-active").then((data: TenantApiResponse) => ({ data, error: null as unknown })).catch((error: unknown) => ({ data: null as TenantApiResponse | null, error })),
+        apiRequest("/invoices").then((data: TenantApiResponse) => ({ data, error: null as unknown })).catch((error: unknown) => ({ data: null as TenantApiResponse | null, error })),
+        apiRequest("/repair-requests").then((data: TenantApiResponse) => ({ data, error: null as unknown })).catch((error: unknown) => ({ data: null as TenantApiResponse | null, error })),
+        apiRequest("/notifications?limit=50").then((data: TenantApiResponse) => ({ data, error: null as unknown })).catch((error: unknown) => ({ data: null as TenantApiResponse | null, error })),
       ]);
 
       const activeContract = contractRes?.data?.data?.contract || null;
@@ -119,7 +130,7 @@ export const TenantPortalPage = () => {
   }, [location.search, loading, invoices, navigate]);
 
   // Nút 1-Click: Tự động đăng ký thuê phòng & khởi tạo Hợp đồng điện tử + Bảng kê hóa đơn
-  const handleQuickCreateContract = async (selectedRoom = null) => {
+  const handleQuickCreateContract = async (selectedRoom: Room | null = null) => {
     const targetRoom = selectedRoom || rooms.find((r) => r.status === "available") || null;
     if (!targetRoom) {
       setToastMsg("Hiện không có phòng còn trống để tạo hợp đồng.");
@@ -184,7 +195,7 @@ export const TenantPortalPage = () => {
   };
 
   // Gửi yêu cầu xác nhận sau khi người thuê đã thanh toán theo phương thức đã thống nhất.
-  const handleConfirmPayInvoice = async (inv) => {
+  const handleConfirmPayInvoice = async (inv: InvoiceRecord | null) => {
     if (!inv || paymentSubmitLock.current) return;
     paymentSubmitLock.current = true;
     setPaymentSubmitting(true);
@@ -207,7 +218,7 @@ export const TenantPortalPage = () => {
     } finally { paymentSubmitLock.current = false; setPaymentSubmitting(false); }
   };
 
-  const handleCreateRepair = async (payload) => {
+  const handleCreateRepair = async (payload: RepairRequestPayload) => {
     try {
       const body = new FormData();
       body.append("roomId", payload.roomId);
@@ -227,7 +238,7 @@ export const TenantPortalPage = () => {
     }
   };
 
-  const markNotificationRead = async (notification) => {
+  const markNotificationRead = async (notification: TenantNotification) => {
     if (!notification || notification.readAt) return;
     try {
       await apiRequest(`/notifications/${notification._id}/read`, { method: "PATCH" });
@@ -746,9 +757,9 @@ export const TenantPortalPage = () => {
                         Tiện nghi{roomInfo.area ? ` · ${roomInfo.area} m²` : ""}
                       </div>
                       <div className="d-flex flex-wrap gap-2">
-                        {amenitiesList.length ? amenitiesList.map((am, idx) => (
+                        {amenitiesList.length ? withStableKeys<string>(amenitiesList as string[], (am) => am).map(({ item: am, key }) => (
                           <span
-                            key={idx}
+                            key={key}
                             className="badge bg-light text-dark border px-2 py-1"
                           >
                             <i className="bi bi-check2-circle text-success me-1"></i>
@@ -963,11 +974,11 @@ export const TenantPortalPage = () => {
               <p className="text-muted mb-0">Theo dõi khoản thu và hạn thanh toán theo từng kỳ.</p>
             </div>
             <div className="tenant-invoice-filters" role="group" aria-label="Lọc hóa đơn">
-              {[
+              {([
                 ["all", "Tất cả", invoices.length],
                 ["unpaid", "Chưa thanh toán", unpaidInvoices.length],
                 ["paid", "Đã thanh toán", invoices.length - unpaidInvoices.length],
-              ].map(([value, label, count]) => (
+              ] as Array<[string, string, number]>).map(([value, label, count]) => (
                 <button key={value} type="button" className={invoiceFilter === value ? "is-active" : ""} aria-pressed={invoiceFilter === value} onClick={() => setInvoiceFilter(value)}>
                   {label}<span>{count}</span>
                 </button>
@@ -986,6 +997,7 @@ export const TenantPortalPage = () => {
             <div className="tenant-invoice-cards">
               {filteredInvoices.map((inv) => {
                 const invId = inv._id || inv.id;
+                const roomInfo = typeof inv.roomId === "object" && inv.roomId ? inv.roomId : null;
                 const isPaid = inv.status === "paid";
                 const balance = isPaid ? 0 : Number(inv.totalAmount) || 0;
                 return (
@@ -999,7 +1011,7 @@ export const TenantPortalPage = () => {
                     </div>
                     <div className="tenant-invoice-card-main">
                       <div className="tenant-invoice-primary">
-                        <h3>{inv.roomId?.roomNumber ? "Phòng " + inv.roomId.roomNumber : (inv.roomId?.title || "Phòng thuê")}</h3>
+                        <h3>{roomInfo?.roomNumber ? "Phòng " + roomInfo.roomNumber : (roomInfo?.title || "Phòng thuê")}</h3>
                         <p>Mã hóa đơn <strong>{inv.invoiceCode || "—"}</strong></p>
                       </div>
                       <div className="tenant-invoice-amount">
@@ -1078,9 +1090,9 @@ export const TenantPortalPage = () => {
 
                       {req.images && req.images.length > 0 && (
                         <div className="d-flex gap-2 mb-2">
-                          {req.images.map((imgUrl, idx) => (
+                          {withStableKeys<string>(req.images as string[], (imgUrl) => imgUrl).map(({ item: imgUrl, key }) => (
                             <img
-                              key={`${req._id}_img_${idx}`}
+                              key={`${req._id}_${key}`}
                               src={imgUrl}
                               alt="Ảnh sự cố"
                               style={{
@@ -1168,7 +1180,7 @@ export const TenantPortalPage = () => {
           onKeyDown={(event) => {
             if (event.key === "Escape") setPayingInvoice(null);
             if (event.key === "Tab") {
-              const focusable = event.currentTarget.querySelectorAll("button:not(:disabled), a[href]");
+              const focusable = event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]");
               const first = focusable[0];
               const last = focusable[focusable.length - 1];
               if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
@@ -1206,9 +1218,9 @@ export const TenantPortalPage = () => {
                   <thead><tr><th scope="col">STT</th><th scope="col">Danh mục</th><th scope="col">Số tiền</th></tr></thead>
                   <tbody>
                     {paymentLines.map((line, index) => <tr key={line.label}><td>{String(index + 1).padStart(2, "0")}</td><td>{line.label}</td><td>{formatVND(line.amount)}</td></tr>)}
-                    {!paymentLines.length && <tr><td colSpan="3" className="tenant-payment-empty">Chưa có dữ liệu chi tiết khoản thu cho hóa đơn này.</td></tr>}
+                    {!paymentLines.length && <tr><td colSpan={3} className="tenant-payment-empty">Chưa có dữ liệu chi tiết khoản thu cho hóa đơn này.</td></tr>}
                   </tbody>
-                  <tfoot><tr><th colSpan="2">Tổng thanh toán</th><th>{formatVND(paymentAmount)}</th></tr></tfoot>
+                  <tfoot><tr><th colSpan={2}>Tổng thanh toán</th><th>{formatVND(paymentAmount)}</th></tr></tfoot>
                 </table>
               </div>
             </section>

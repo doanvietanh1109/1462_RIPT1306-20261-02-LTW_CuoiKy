@@ -2,20 +2,28 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchRoomsThunk } from "../store/slices/roomSlice";
+import type { AppDispatch, RootState } from "../store";
+import type { Room } from "../types/api";
+
+interface ReviewRecord {
+  _id?: string; id?: string | number; roomId?: string; user?: string | { _id?: string; id?: string; name?: string };
+  userId?: string; userEmail?: string; userName?: string; rating: number; comment: string; createdAt?: string; date?: string;
+}
 import { apiRequest } from "../api/apiClient";
 import { useAuth } from "../contexts/AuthContext";
 import { createContractFromBooking } from "../utils/tenantContractHelper";
 import { GuestContactForm } from "../components/rooms/GuestContactForm";
 import { RoomImage } from "../components/rooms/RoomImage";
 import { getRoomGalleryImages } from "../utils/roomImages";
+import { withStableKeys } from "../utils/stableReactKeys";
 
-const formatVND = (amount) =>
+const formatVND = (amount: number | string | null | undefined) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
     Number(amount) || 0
   );
 
-const getAmenityIcon = (amenity = "") => {
-  const iconMap = {
+const getAmenityIcon = (amenity: string = "") => {
+  const iconMap: Record<string, string> = {
     "Giường": "bi-lamp-fill",
     "Tủ quần áo": "bi-Archive-fill",
     "Bàn làm việc": "bi-laptop",
@@ -38,23 +46,23 @@ const getAmenityIcon = (amenity = "") => {
 export const RoomDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const dispatch = useDispatch();
-  const { items: rooms } = useSelector((state) => state.rooms);
+  const dispatch = useDispatch<AppDispatch>();
+  const { items: rooms } = useSelector((state: RootState) => state.rooms);
   const { user, isAuthenticated, openAuthModal } = useAuth();
 
-  const [room, setRoom] = useState(null);
+  const [room, setRoom] = useState<Room | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentImageIdx, setCurrentImageIdx] = useState(0);
   const [isBookmarked, setIsBookmarked] = useState(false);
 
   // Reviews state (matching js/features/reviews.js)
-  const [reviews, setReviews] = useState([]);
+  const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [commentText, setCommentText] = useState("");
 
   // Edit Review Modal (#editReviewModal)
-  const [editingReview, setEditingReview] = useState(null);
+  const [editingReview, setEditingReview] = useState<ReviewRecord | null>(null);
   const [editRating, setEditRating] = useState(0);
   const [editHoverRating, setEditHoverRating] = useState(0);
   const [editComment, setEditComment] = useState("");
@@ -85,7 +93,7 @@ export const RoomDetailPage = () => {
         }
       } catch {
         const fallback = rooms.find(
-          (r) => String(r._id || r.id) === String(id)
+          (r: Room) => String(r._id || r.id) === String(id)
         );
         if (isMounted && fallback) {
           setRoom(fallback);
@@ -104,7 +112,7 @@ export const RoomDetailPage = () => {
         }
       } catch {
         try {
-          const allLocal = JSON.parse(
+          const allLocal: ReviewRecord[] = JSON.parse(
             localStorage.getItem("APP_REVIEWS") || "[]"
           );
           if (isMounted) {
@@ -126,7 +134,7 @@ export const RoomDetailPage = () => {
       }
       try {
         const res = await apiRequest("/users/bookmarks/list/all");
-        const bookmarkedIds = (res?.data?.rooms || []).map((r) =>
+        const bookmarkedIds = (res?.data?.rooms || []).map((r: Room) =>
           String(r._id || r.id)
         );
         if (isMounted) {
@@ -309,7 +317,7 @@ export const RoomDetailPage = () => {
     setHoverRating(0);
   };
 
-  const openEditReviewModal = (rev) => {
+  const openEditReviewModal = (rev: ReviewRecord) => {
     setEditingReview(rev);
     setEditRating(Number(rev.rating) || 5);
     setEditHoverRating(0);
@@ -352,7 +360,7 @@ export const RoomDetailPage = () => {
     closeEditReviewModal();
   };
 
-  const confirmDeleteReview = async (rev) => {
+  const confirmDeleteReview = async (rev: ReviewRecord) => {
     if (!window.confirm("Bạn chắc chắn muốn xóa đánh giá này?")) return;
     const revId = rev._id || rev.id;
     try {
@@ -492,9 +500,9 @@ export const RoomDetailPage = () => {
                 id="image-thumbnails"
                 style={{ display: images.length <= 1 ? "none" : "flex" }}
               >
-                {images.map((img, idx) => (
+                {withStableKeys(images, (img) => img).map(({ item: img, key }, idx) => (
                   <div
-                    key={idx}
+                    key={key}
                     className={`thumbnail-item ${
                       idx === currentImageIdx ? "active" : ""
                     }`}
@@ -526,8 +534,8 @@ export const RoomDetailPage = () => {
 
               <h3 className="section-title">Nội thất &amp; Tiện ích</h3>
               <ul id="amenities-list" className="amenities-list">
-                {amenities.map((item, idx) => (
-                  <li key={idx}>
+                {withStableKeys<string>(amenities as string[], (item) => item).map(({ item, key }) => (
+                  <li key={key}>
                     <i className={`bi ${getAmenityIcon(item)}`}></i> {item}
                   </li>
                 ))}
@@ -632,7 +640,7 @@ export const RoomDetailPage = () => {
 
                       <textarea
                         id="review-content"
-                        rows="3"
+                        rows={3}
                         className="review-textarea"
                         placeholder="Chia sẻ trải nghiệm của bạn về phòng trọ này..."
                         value={commentText}
@@ -658,7 +666,7 @@ export const RoomDetailPage = () => {
                     reviews.map((rev, idx) => {
                       const revId = rev._id || rev.id || idx;
                       const currentUserId = user?._id || user?.id;
-                      const reviewUserId = rev.user?._id || rev.user;
+                      const reviewUserId = typeof rev.user === "object" ? rev.user?._id || rev.user?.id : rev.user;
                       const isOwner =
                         user &&
                         ((currentUserId &&
@@ -678,7 +686,7 @@ export const RoomDetailPage = () => {
                             <div>
                               <span className="review-author">
                                 {rev.userName ||
-                                  rev.user?.name ||
+                                  (typeof rev.user === "object" ? rev.user?.name : undefined) ||
                                   "Người thuê"}
                               </span>
                               <span className="review-stars">
@@ -829,7 +837,7 @@ export const RoomDetailPage = () => {
         className="modal"
         style={{ display: isPayModalOpen ? "flex" : "none" }}
         onClick={(e) => {
-          if (e.target.id === "payModal") closeModal();
+          if ((e.target as HTMLElement).id === "payModal") closeModal();
         }}
       >
         <div className="modal-content shadow-lg">
@@ -934,7 +942,7 @@ export const RoomDetailPage = () => {
         className="modal"
         style={{ display: isContractPreviewOpen ? "flex" : "none" }}
         onClick={(e) => {
-          if (e.target.id === "contractPreviewModal")
+          if ((e.target as HTMLElement).id === "contractPreviewModal")
             setIsContractPreviewOpen(false);
         }}
       >
@@ -1064,7 +1072,7 @@ export const RoomDetailPage = () => {
         id="editReviewModal"
         className={`review-modal ${editingReview ? "show" : ""}`}
         onClick={(e) => {
-          if (e.target.classList.contains("review-modal-overlay")) {
+          if ((e.target as HTMLElement).classList.contains("review-modal-overlay")) {
             closeEditReviewModal();
           }
         }}
@@ -1109,7 +1117,7 @@ export const RoomDetailPage = () => {
 
           <textarea
             id="edit-review-content"
-            rows="4"
+            rows={4}
             className="review-textarea"
             placeholder="Chia sẻ trải nghiệm của bạn..."
             value={editComment}
