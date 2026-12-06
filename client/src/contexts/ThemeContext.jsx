@@ -1,31 +1,25 @@
 import React, { createContext, useContext, useEffect } from "react";
-import { useLocalStorage } from "../hooks/useLocalStorage";
 
-const ThemeContext = createContext(null);
+const ThemeContext = createContext({ theme: "light" });
 
 export const ThemeProvider = ({ children }) => {
-  const [theme, setTheme] = useLocalStorage("ript_theme_mode", "light");
-
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    document.body.classList.toggle("dark-mode", theme === "dark");
-  }, [theme]);
+    document.documentElement.setAttribute("data-theme", "light");
+    document.body.classList.remove("dark-mode");
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === "light" ? "dark" : "light"));
-  };
+    // Remove any preference saved by earlier versions that allowed dark mode.
+    try {
+      window.localStorage.removeItem("ript_theme_mode");
+    } catch (error) {
+      // The fixed light theme remains in effect when storage is unavailable.
+    }
+  }, []);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme: "light" }}>
       {children}
     </ThemeContext.Provider>
   );
 };
 
-export const useTheme = () => {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error("useTheme must be used within a ThemeProvider");
-  }
-  return context;
-};
+export const useTheme = () => useContext(ThemeContext);

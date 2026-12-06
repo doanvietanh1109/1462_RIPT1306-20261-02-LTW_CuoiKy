@@ -1,12 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { NavLink, Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
-import { useTheme } from "../../contexts/ThemeContext";
 import { BrandLogo } from "./BrandLogo";
 
 export const Header = ({ onToggleChat }) => {
   const { user, isAuthenticated, openAuthModal, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
@@ -196,20 +194,6 @@ export const Header = ({ onToggleChat }) => {
               <Link to="/contact">
                 <i className="bi bi-envelope"></i> Gửi yêu cầu hỗ trợ
               </Link>
-              <a
-                href="#theme"
-                onClick={(e) => {
-                  e.preventDefault();
-                  toggleTheme();
-                }}
-              >
-                <i
-                  className={`bi ${
-                    theme === "dark" ? "bi-sun-fill text-warning" : "bi-moon-stars-fill"
-                  }`}
-                ></i>{" "}
-                Giao diện: {theme === "dark" ? "Tối" : "Sáng"}
-              </a>
             </div>
           </li>
           <li className="mobile-user-item">
