@@ -45,11 +45,9 @@ Máy cần cài đặt:
 ### Bước 1. Clone repository
 
 ```bash
-git clone https://github.com/doanvietanh1109/1462_LTW_CuoiKy.git
-cd 1462_LTW_CuoiKy
+git clone https://github.com/doanvietanh1109/1462_RIPT1306-20261-02-LTW_CuoiKy.git
+cd 1462_RIPT1306-20261-02-LTW_CuoiKy
 ```
-
-Lưu ý: Repository đang ở chế độ Private, cần được cấp quyền truy cập.
 
 ### Bước 2. Cài đặt Backend
 
@@ -142,18 +140,15 @@ Không chạy seed trên cơ sở dữ liệu đang chứa dữ liệu thật.
 
 ## 9. Tài khoản demo
 
-Các tài khoản dưới đây được khai báo trong script seed.
+Các tài khoản dùng để quay video demo RIPT Rental:
 
 | Vai trò | Email | Mật khẩu |
 |---|---|---|
-| Admin | Vu69@gmail.com | admin123 |
-| Chủ trọ | landlord@example.com | landlord123 |
-| Người thuê | user@example.com | user123 |
-| Người thuê | sinhvien2@example.com | user123 |
+| Chủ trọ | [chutro01@ript.example](mailto:chutro01@ript.example) | `RiptDemo!2026` |
+| Người thuê | [nguoithue01@ript.example](mailto:nguoithue01@ript.example) | `RiptDemo!2026` |
+| Admin | [admin@ript.example](mailto:admin@ript.example) | `RiptDemo!2026` |
 
-Chỉ dùng các tài khoản này trong môi trường demo sau khi seed thành công.
-
-Không sử dụng các mật khẩu này khi triển khai công khai.
+Đây là tài khoản demo 
 
 ## 10. Kiểm tra dự án
 

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { blogPosts, blogCategories, filterBlogPosts, getBlogPostBySlug, getBlogReadingMinutes, getValidBlogDate, normalizeBlogText } from "../src/data/blogPosts.js";
+import { blogPosts, blogCategories, filterBlogPosts, getBlogPostBySlug, getBlogReadingMinutes, getValidBlogDate, normalizeBlogText } from "../src/data/blogPosts.ts";
 import { formatPriceFilterValue, isWithinRange, moveRangeEndpoint } from "../src/utils/rangeFilter.js";
 import { validateContactRequest } from "../src/utils/contactValidation.js";
 

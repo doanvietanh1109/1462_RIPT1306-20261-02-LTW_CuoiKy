@@ -78,11 +78,11 @@ const chatWithGemini = async (req, res) => {
     });
 
     if (!geminiResponse.ok) {
+      const errorDetail = await geminiResponse.text().catch(() => "");
       const mapped = mapGeminiError(geminiResponse.status);
-      console.error("Gemini request failed:", { status: geminiResponse.status, code: mapped.code });
+      console.error("Gemini request failed:", { status: geminiResponse.status, code: mapped.code, errorDetail });
       return sendError(res, mapped.message, { code: mapped.code }, mapped.statusCode);
     }
-
     const payload = await geminiResponse.json().catch(() => ({}));
     const parts = payload?.candidates?.[0]?.content?.parts;
     const reply = Array.isArray(parts)
