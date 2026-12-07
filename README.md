@@ -144,9 +144,9 @@ Các tài khoản dùng để quay video demo RIPT Rental:
 
 | Vai trò | Email | Mật khẩu |
 |---|---|---|
-| Chủ trọ | [chutro01@ript.example](mailto:chutro01@ript.example) | `RiptDemo!2026` |
-| Người thuê | [nguoithue01@ript.example](mailto:nguoithue01@ript.example) | `RiptDemo!2026` |
-| Admin | [admin@ript.example](mailto:admin@ript.example) | `RiptDemo!2026` |
+| Chủ trọ | [chutro01@ript.example](mailto:chutro01@ript.example) | `Hailong.hbl2147` |
+| Người thuê | [nguoithue01@ript.example](mailto:nguoithue04@ript.example) | `Hailong.hbl2147` |
+| Admin | [admin@ript.example](mailto:admin@ript.example) | `Hailong.hbl2147` |
 
 Đây là tài khoản demo 
 
